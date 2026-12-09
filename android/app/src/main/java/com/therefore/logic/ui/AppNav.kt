@@ -215,6 +215,37 @@ fun ThereforeApp(vm: GameViewModel, settings: Settings, openDaily: Boolean) {
                         if (on) Reminders.schedule(context, at) else Reminders.cancel(context)
                     },
                     onReset = { vm.resetAll(); container.scope.launch { container.games.reset() } },
+                    onBackup = { uri ->
+                        container.scope.launch {
+                            val ok = runCatching {
+                                val text = com.therefore.logic.data.Backup.export(container)
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
+                                }
+                            }.isSuccess
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                android.widget.Toast.makeText(context, if (ok) "Backup saved" else "Couldn't save the backup", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    onRestore = { uri ->
+                        container.scope.launch {
+                            val file = runCatching {
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
+                                }
+                            }.getOrNull()?.let { com.therefore.logic.data.Backup.parse(it) }
+                            if (file != null) {
+                                com.therefore.logic.data.Backup.restore(container, file)
+                                val st = container.settings.current()
+                                if (st.reminder && com.therefore.logic.reminder.Reminders.canNotify(context)) Reminders.schedule(context, st.reminderAt) else Reminders.cancel(context)
+                            }
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                if (file != null) vm.reloadSavedGame()
+                                android.widget.Toast.makeText(context, if (file != null) "Progress restored" else "That file isn't a Therefore backup", android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
                 )
             }
         }

@@ -174,10 +174,15 @@ fun SettingsScreen(
     onHaptics: (Boolean) -> Unit,
     onReminder: (Boolean, Int) -> Unit,
     onReset: () -> Unit,
+    onBackup: (android.net.Uri) -> Unit = {},
+    onRestore: (android.net.Uri) -> Unit = {},
 ) {
     val p = LocalPalette.current
     val context = LocalContext.current
     var confirmReset by remember { mutableStateOf(false) }
+    var restoreFrom by remember { mutableStateOf<android.net.Uri?>(null) }
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(onBackup) }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoreFrom = uri }
     val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) onReminder(true, settings.reminderAt)
     }
@@ -300,10 +305,35 @@ fun SettingsScreen(
                     }
                 }
             }
+            item { SectionTitle("Move to a new phone") }
+            item {
+                Panel {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Save a backup file with all your proofs, grades, streaks, lessons, settings and game scores. " +
+                            "Send it to your new phone (email, Drive, a cable…), install Therefore there and tap Restore.",
+                            style = MaterialTheme.typography.bodySmall, color = p.muted)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            androidx.compose.material3.Button(onClick = { backupLauncher.launch("therefore-backup-${java.time.LocalDate.now()}.json") },
+                                Modifier.weight(1f)) { Text("Back up") }
+                            OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) },
+                                Modifier.weight(1f)) { Text("Restore") }
+                        }
+                    }
+                }
+            }
             item {
                 OutlinedButton(onClick = { confirmReset = true }, Modifier.fillMaxWidth()) { Text("Reset progress", color = p.bad) }
             }
         }
+    }
+    restoreFrom?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { restoreFrom = null },
+            title = { Text("Restore this backup?") },
+            text = { Text("Your progress on this phone will be replaced by the backup's.") },
+            confirmButton = { TextButton(onClick = { restoreFrom = null; onRestore(uri) }) { Text("Restore") } },
+            dismissButton = { TextButton(onClick = { restoreFrom = null }) { Text("Cancel") } },
+        )
     }
     if (confirmReset) {
         AlertDialog(

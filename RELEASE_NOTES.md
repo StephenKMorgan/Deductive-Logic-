@@ -1,5 +1,8 @@
 Therefore: deductive logic proofs, one line at a time.
 
+**What's new in 3.2.1**
+- Moving to a new phone: Settings → "Move to a new phone" → Back up saves a file with all your proofs, grades, streaks, lessons, the proof in progress, settings and game scores. On the new phone, install Therefore and tap Restore.
+
 **What's new in 3.2.0**
 - Truth Trees: test arguments by stacking and branching formulas and closing contradictions; open branches show the counterexample
 - Possible Worlds (modal logic): □ and ◇ on worlds and arrows you draw, axioms K, T, 4 and B, and "it can't be done" challenges

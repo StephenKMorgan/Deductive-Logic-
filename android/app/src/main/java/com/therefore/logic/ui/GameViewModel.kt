@@ -151,6 +151,16 @@ class GameViewModel(app: Application) : AndroidViewModel(app), BoardActions {
     override fun hint() = apply { Session.hint(it) }
     fun giveUp() = apply { Outcome(Session.giveUp(it)) }
 
+    /** After a backup is restored: pick up its proof in progress (or none). */
+    fun reloadSavedGame() {
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                c.db.savedGame().get()?.let { runCatching { json.decodeFromString<GameState>(it.json) }.getOrNull() }
+            }
+            _state.value = saved?.let { Session.resume(Session.pause(it)) }
+        }
+    }
+
     fun resetAll() {
         _state.value = null
         viewModelScope.launch(Dispatchers.IO) {

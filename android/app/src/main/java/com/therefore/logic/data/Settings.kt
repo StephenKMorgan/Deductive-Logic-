@@ -70,4 +70,8 @@ class SettingsRepository(private val context: Context) {
         it[Keys.reminder] = on
         it[Keys.reminderAt] = at
     }
+
+    /** Everything in this store, for a backup file (see [Backup]). */
+    suspend fun exportPrefs(): Map<String, Backup.Pref> = Backup.dump(context.dataStore.data.first())
+    suspend fun importPrefs(prefs: Map<String, Backup.Pref>) = context.dataStore.edit { Backup.restore(it, prefs) }
 }

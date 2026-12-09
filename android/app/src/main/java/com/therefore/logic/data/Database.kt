@@ -16,6 +16,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** One finished puzzle. Course progress, grades and streaks are all worked out from these rows. */
+@kotlinx.serialization.Serializable
 @Entity(tableName = "attempts")
 data class Attempt(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -43,6 +44,7 @@ data class Attempt(
 )
 
 /** A lesson the learner has finished at least once. */
+@kotlinx.serialization.Serializable
 @Entity(tableName = "lessons_done")
 data class LessonDone(@PrimaryKey val lessonId: String, val finishedAt: Long)
 
@@ -58,6 +60,12 @@ interface AttemptDao {
     @Query("SELECT * FROM attempts ORDER BY finishedAt")
     fun all(): Flow<List<Attempt>>
 
+    @Query("SELECT * FROM attempts ORDER BY finishedAt")
+    suspend fun list(): List<Attempt>
+
+    @Insert
+    suspend fun insertAll(attempts: List<Attempt>)
+
     @Query("SELECT COUNT(*) FROM attempts WHERE courseId IN ('daily', 'daily-pred') AND date = :date AND revealed = 0")
     suspend fun dailyCount(date: String): Int
 
@@ -72,6 +80,12 @@ interface LessonDao {
 
     @Query("SELECT lessonId FROM lessons_done")
     fun done(): Flow<List<String>>
+
+    @Query("SELECT * FROM lessons_done")
+    suspend fun list(): List<LessonDone>
+
+    @Upsert
+    suspend fun markAll(done: List<LessonDone>)
 
     @Query("DELETE FROM lessons_done")
     suspend fun clear()
