@@ -1407,9 +1407,28 @@ object Curriculum {
         emptyList(),
     )
 
+    const val FREE_PLAY_ID = "freeplay"
+    const val ONE_LINE_ID = "oneline"
+
+    /** Free play from the Games tab: mixed puzzles with every propositional rule, longer at each difficulty. */
+    val freePlay = Course(
+        FREE_PLAY_ID, "Free Play", "All 18 rules", "Mixed proofs at the difficulty you choose.",
+        Spec(ALL, emptyList(), 2..5, 2..10, 5, 0.25, 9, 0.1, mapOf(ATOM to 2.0, NEG to 2.0, IMP to 1.0, OR to 1.0, AND to 1.0)),
+        emptyList(),
+    )
+
+    /** One premise, a complex conclusion: proofs that need assumptions, often nested, and contradictions. */
+    val oneLine = Course(
+        ONE_LINE_ID, "One-Line Challenge", "One premise", "Prove something complex from a single line.",
+        Spec(ALL + listOf(ACP, CP, AIP, IP), emptyList(), 1..1, 1..20, 4, 0.0, 12, 0.0, mapOf(ATOM to 1.0), patterns = "oneline"),
+        emptyList(),
+    )
+
     fun byId(id: String): Course = when (id) {
         DAILY_ID -> daily
         DAILY_PRED_ID -> dailyPredicate
+        FREE_PLAY_ID -> freePlay
+        ONE_LINE_ID -> oneLine
         else -> allCourses.first { it.id == id }
     }
 

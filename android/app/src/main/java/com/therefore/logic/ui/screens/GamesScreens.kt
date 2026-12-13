@@ -41,6 +41,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,7 +67,9 @@ import com.therefore.logic.ui.theme.FormulaStyle
 import com.therefore.logic.ui.theme.LocalPalette
 import com.therefore.logic.ui.theme.Mono
 
-enum class GameId(val route: String) { ISLAND("game/island"), QUIZ("game/quiz"), BOARD("game/board"), SOLVER("game/solver") }
+enum class GameId(val route: String) {
+    ISLAND("game/island"), QUIZ("game/quiz"), BOARD("game/board"), SOLVER("game/solver"), FREE("game/freeplay"), ONE_LINE("game/oneline"),
+}
 
 @Composable
 fun GamesScreen(vm: GamesViewModel, onOpen: (GameId) -> Unit) {
@@ -74,6 +79,14 @@ fun GamesScreen(vm: GamesViewModel, onOpen: (GameId) -> Unit) {
         item { BrandHeader("◆", "Logic Games", "Quick puzzles that put the rules to work") }
         item {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                GameCard(
+                    "Free Play", "Proofs on demand. Choose plain proofs, proofs with assumptions, or predicate logic, and a difficulty from 1 to 5.",
+                    "Every level open", "∴",
+                ) { onOpen(GameId.FREE) }
+                GameCard(
+                    "One-Line Challenge", "One premise, one complex conclusion. Expect nested assumptions and more than one contradiction.",
+                    "Five difficulties", "1→∴",
+                ) { onOpen(GameId.ONE_LINE) }
                 GameCard(
                     "Truth-tellers & Liars", "Some islanders always tell the truth, the rest always lie. Work out who's who from what they say.",
                     "${stats.islandSolved} solved · streak ${stats.islandStreak} · best ${stats.islandBestStreak}", "T|L",
@@ -282,6 +295,83 @@ private fun QuestionView(q: Question) {
             FormulaText(q.left.show(), style = FormulaStyle.copy(fontSize = 19.sp))
             Text("and", color = p.muted)
             FormulaText(q.right.show(), style = FormulaStyle.copy(fontSize = 19.sp))
+        }
+    }
+}
+
+// ======================= Free play =======================
+
+/** The kinds of free play: a course to draw puzzles from at each difficulty. */
+enum class FreeKind(val label: String, val about: String) {
+    PROOFS("Proofs", "Mixed puzzles using all 18 rules."),
+    ASSUMPTIONS("Assumptions", "Conditional and indirect proofs: assume, then close."),
+    PREDICATE("Predicate", "∀ and ∃, with the quantifier rules."),
+}
+
+private val DIFFICULTY = listOf("Easy", "Medium", "Hard", "Expert", "Master")
+
+/** Pick what to play and how hard, then start. [oneLine] shows only the difficulty, for the One-Line Challenge. */
+@Composable
+fun FreePlayScreen(oneLine: Boolean, onBack: () -> Unit, onStart: (courseId: String, level: Int) -> Unit) {
+    val p = LocalPalette.current
+    var kind by rememberSaveable { mutableStateOf(FreeKind.PROOFS) }
+    var level by rememberSaveable { mutableStateOf(2) }
+    GameScaffold(if (oneLine) "One-Line Challenge" else "Free Play", onBack) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (oneLine) {
+                Text("You get a single premise and a conclusion that looks out of reach.", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Every challenge needs assumptions. Harder ones nest them inside each other and hit more than one contradiction, up to Peirce's law and a premise that contradicts itself. Hints still work if you get stuck.",
+                    color = p.muted,
+                )
+            } else {
+                Text("What kind of proof?", style = MaterialTheme.typography.titleMedium)
+                for (k in FreeKind.entries) {
+                    val on = k == kind
+                    Row(
+                        Modifier.fillMaxWidth().clip(CardShape).background(if (on) p.accentSoft else p.surface)
+                            .border(1.5.dp, if (on) p.accent else p.line, CardShape).clickable { kind = k }
+                            .semantics { contentDescription = "Kind: ${k.label}${if (on) ", selected" else ""}" }
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(k.label, style = MaterialTheme.typography.titleSmall)
+                            Text(k.about, style = MaterialTheme.typography.bodySmall, color = p.muted)
+                        }
+                        if (on) Text("✓", color = p.accent, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Text("Difficulty", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (l in 1..5) {
+                    val on = l == level
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (on) p.accent else p.surface)
+                            .border(1.5.dp, if (on) p.accent else p.line, RoundedCornerShape(10.dp)).clickable { level = l }
+                            .semantics { contentDescription = "Difficulty $l, ${DIFFICULTY[l - 1]}${if (on) ", selected" else ""}" }
+                            .padding(vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text("$l", fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = if (on) p.onAccent else p.ink)
+                        Text(DIFFICULTY[l - 1], fontSize = 10.sp, maxLines = 1, color = if (on) p.onAccent else p.muted)
+                    }
+                }
+            }
+            Button(
+                onClick = {
+                    val course = when {
+                        oneLine -> com.therefore.logic.content.Curriculum.ONE_LINE_ID
+                        kind == FreeKind.PROOFS -> com.therefore.logic.content.Curriculum.FREE_PLAY_ID
+                        kind == FreeKind.ASSUMPTIONS -> listOf("cp", "ip").random()
+                        else -> com.therefore.logic.content.Curriculum.DAILY_PRED_ID
+                    }
+                    onStart(course, level)
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Start · ${DIFFICULTY[level - 1]}") }
+            Text("Free play is graded like practice, but it doesn't change your course levels.", style = MaterialTheme.typography.bodySmall, color = p.muted)
         }
     }
 }

@@ -484,6 +484,82 @@ object Generator {
         Pattern(5, listOf("(A ∨ B) → C"), "(¬A ∨ C) ∧ (¬B ∨ C)", listOf("¬(A ∨ B) ∨ C" to "1, Impl", "(¬A ∧ ¬B) ∨ C" to "2, DeM", "C ∨ (¬A ∧ ¬B)" to "3, Com", "(C ∨ ¬A) ∧ (C ∨ ¬B)" to "4, Dist", "(¬A ∨ C) ∧ (C ∨ ¬B)" to "5, Com", "(¬A ∨ C) ∧ (¬B ∨ C)" to "6, Com")),
     )
 
+    /**
+     * One premise, a complex conclusion. Each needs assumptions (often nested) and contradictions; levels 1–5.
+     * Written with A, B, C, D, which are swapped for random letters.
+     */
+    private val ONE_LINE_PATTERNS = listOf(
+        Pattern(1, listOf("A → (B ∧ C)"), "A → C", listOf("A" to "ACP", "B ∧ C" to "1, 2, MP", "C ∧ B" to "3, Com", "C" to "4, Simp", "A → C" to "CP")),
+        Pattern(1, listOf("(A ∨ B) → C"), "A → C", listOf("A" to "ACP", "A ∨ B" to "2, Add", "C" to "1, 3, MP", "A → C" to "CP")),
+        Pattern(1, listOf("A → ¬A"), "¬A", listOf("A" to "AIP", "¬A" to "1, 2, MP", "A ∧ ¬A" to "2, 3, Conj", "¬A" to "IP")),
+        Pattern(2, listOf("A → (B → C)"), "B → (A → C)", listOf(
+            "B" to "ACP", "A" to "ACP", "B → C" to "1, 3, MP", "C" to "4, 2, MP", "A → C" to "CP", "B → (A → C)" to "CP",
+        )),
+        Pattern(2, listOf("A → B"), "(A ∧ C) → (B ∧ C)", listOf(
+            "A ∧ C" to "ACP", "A" to "2, Simp", "B" to "1, 3, MP", "C ∧ A" to "2, Com", "C" to "5, Simp", "B ∧ C" to "4, 6, Conj", "(A ∧ C) → (B ∧ C)" to "CP",
+        )),
+        Pattern(2, listOf("¬A → A"), "A", listOf("¬A" to "AIP", "A" to "1, 2, MP", "A ∧ ¬A" to "3, 2, Conj", "A" to "IP")),
+        Pattern(3, listOf("A → B"), "(B → C) → (A → C)", listOf(
+            "B → C" to "ACP", "A" to "ACP", "B" to "1, 3, MP", "C" to "2, 4, MP", "A → C" to "CP", "(B → C) → (A → C)" to "CP",
+        )),
+        Pattern(3, listOf("(A → B) ∧ (A → ¬B)"), "¬A", listOf(
+            "A" to "AIP", "A → B" to "1, Simp", "(A → ¬B) ∧ (A → B)" to "1, Com", "A → ¬B" to "4, Simp",
+            "B" to "3, 2, MP", "¬B" to "5, 2, MP", "B ∧ ¬B" to "6, 7, Conj", "¬A" to "IP",
+        )),
+        Pattern(3, listOf("¬(A ∧ B)"), "A → ¬B", listOf(
+            "A" to "ACP", "B" to "AIP", "A ∧ B" to "2, 3, Conj", "(A ∧ B) ∧ ¬(A ∧ B)" to "4, 1, Conj", "¬B" to "IP", "A → ¬B" to "CP",
+        )),
+        Pattern(3, listOf("A → B"), "¬(A ∧ ¬B)", listOf(
+            "A ∧ ¬B" to "AIP", "A" to "2, Simp", "B" to "1, 3, MP", "¬B ∧ A" to "2, Com", "¬B" to "5, Simp", "B ∧ ¬B" to "4, 6, Conj", "¬(A ∧ ¬B)" to "IP",
+        )),
+        Pattern(4, listOf("A → (B ∨ C)"), "(A ∧ ¬B) → C", listOf(
+            "A ∧ ¬B" to "ACP", "A" to "2, Simp", "B ∨ C" to "1, 3, MP", "¬B ∧ A" to "2, Com", "¬B" to "5, Simp", "C" to "4, 6, DS", "(A ∧ ¬B) → C" to "CP",
+        )),
+        Pattern(4, listOf("A → (B → C)"), "(A → B) → (A → C)", listOf(
+            "A → B" to "ACP", "A" to "ACP", "B → C" to "1, 3, MP", "B" to "2, 3, MP", "C" to "4, 5, MP", "A → C" to "CP", "(A → B) → (A → C)" to "CP",
+        )),
+        Pattern(4, listOf("(A → B) ∧ (C → D)"), "(A ∧ C) → (B ∧ D)", listOf(
+            "A ∧ C" to "ACP", "A" to "2, Simp", "C ∧ A" to "2, Com", "C" to "4, Simp", "A → B" to "1, Simp",
+            "(C → D) ∧ (A → B)" to "1, Com", "C → D" to "7, Simp", "B" to "6, 3, MP", "D" to "8, 5, MP", "B ∧ D" to "9, 10, Conj", "(A ∧ C) → (B ∧ D)" to "CP",
+        )),
+        Pattern(5, listOf("(A → B) → A"), "A", listOf(
+            "¬A" to "AIP", "A" to "ACP", "¬B" to "AIP", "A ∧ ¬A" to "3, 2, Conj", "B" to "IP", "A → B" to "CP",
+            "A" to "1, 7, MP", "A ∧ ¬A" to "8, 2, Conj", "A" to "IP",
+        )),
+        Pattern(5, listOf("A ↔ ¬A"), "B", listOf(
+            "(A → ¬A) ∧ (¬A → A)" to "1, Equiv", "A → ¬A" to "2, Simp", "(¬A → A) ∧ (A → ¬A)" to "2, Com", "¬A → A" to "4, Simp",
+            "A" to "AIP", "¬A" to "3, 6, MP", "A ∧ ¬A" to "6, 7, Conj", "¬A" to "IP", "A" to "5, 9, MP", "A ∨ B" to "10, Add", "B" to "11, 9, DS",
+        )),
+        Pattern(5, listOf("¬(A → B)"), "A ∧ ¬B", listOf(
+            "¬A" to "AIP", "A" to "ACP", "¬B" to "AIP", "A ∧ ¬A" to "3, 2, Conj", "B" to "IP", "A → B" to "CP",
+            "(A → B) ∧ ¬(A → B)" to "7, 1, Conj", "A" to "IP",
+            "B" to "AIP", "B ∨ ¬A" to "10, Add", "¬A ∨ B" to "11, Com", "A → B" to "12, Impl",
+            "(A → B) ∧ ¬(A → B)" to "13, 1, Conj", "¬B" to "IP", "A ∧ ¬B" to "9, 15, Conj",
+        )),
+    )
+
+    /** Builds a propositional puzzle from a pattern written with A–D, with the letters shuffled. */
+    private fun fromLetterPattern(pat: Pattern, rng: Random): Puzzle? {
+        val letters = "PQRS".toList().shuffled(rng)
+        fun map(t: String) = t.map { when (it) { 'A' -> letters[0]; 'B' -> letters[1]; 'C' -> letters[2]; 'D' -> letters[3]; else -> it } }.joinToString("")
+        val premises = pat.premises.map { Parser.parseOrNull(map(it)) ?: return null }
+        val lines = premises.toMutableList()
+        val steps = pat.proof.map { (fs, just) ->
+            val parts = just.split(",").map { it.trim() }
+            val formula = Parser.parseOrNull(map(fs)) ?: return null
+            Step(formula, Rule.valueOf(parts.last()), parts.dropLast(1).map { lines[it.toInt() - 1] }).also { lines += formula }
+        }
+        return Puzzle(premises, Parser.parseOrNull(map(pat.conclusion)) ?: return null, steps).takeIf(::verify)
+    }
+
+    private fun attemptOneLine(rng: Random, level: Int): Puzzle? {
+        val options = ONE_LINE_PATTERNS.filter { it.minLevel == level }.ifEmpty { ONE_LINE_PATTERNS }
+        return fromLetterPattern(options[rng.nextInt(options.size)], rng)
+    }
+
+    /** Every one-line challenge at [level], for tests. */
+    fun oneLineCount(level: Int) = ONE_LINE_PATTERNS.count { it.minLevel == level }
+
     private fun attemptCnf(rng: Random, level: Int): Puzzle? {
         val options = CNF_PATTERNS.filter { it.minLevel <= level && it.minLevel >= level - 2 }.ifEmpty { CNF_PATTERNS }
         val pat = options[rng.nextInt(options.size)]
@@ -571,6 +647,10 @@ object Generator {
 
     fun generate(spec: Spec, level: Int, seed: Long): Puzzle {
         val rng = Random(seed)
+        if (spec.patterns == "oneline") {
+            repeat(200) { attemptOneLine(rng, level)?.let { return it } }
+            error("No one-line challenge verified")
+        }
         if (spec.patterns == "resolution") {
             // Free play on the clause-form lesson practises conversions; everything else practises resolution.
             val cnfOnly = spec.focus.isNotEmpty() && Rule.Res !in spec.focus

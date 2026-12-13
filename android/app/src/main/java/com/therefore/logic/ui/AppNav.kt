@@ -141,6 +141,8 @@ fun ThereforeApp(vm: GameViewModel, settings: Settings, openDaily: Boolean) {
             composable(GameId.ISLAND.route) { IslandScreen(gamesVm) { nav.popBackStack() } }
             composable(GameId.QUIZ.route) { QuizScreen(gamesVm) { nav.popBackStack() } }
             composable(GameId.BOARD.route) { BoardScreen(gamesVm) { nav.popBackStack() } }
+            composable(GameId.FREE.route) { com.therefore.logic.ui.screens.FreePlayScreen(false, { nav.popBackStack() }) { id, lvl -> play(id, Mode.FREE, lvl, fresh = true) } }
+            composable(GameId.ONE_LINE.route) { com.therefore.logic.ui.screens.FreePlayScreen(true, { nav.popBackStack() }) { id, lvl -> play(id, Mode.FREE, lvl, fresh = true) } }
             composable(GameId.SOLVER.route) { com.therefore.logic.ui.screens.SolverScreen(gamesVm) { nav.popBackStack() } }
             composable(Routes.COURSE) { entry ->
                 val id = entry.arguments?.getString("id") ?: return@composable
