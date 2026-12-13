@@ -16,7 +16,7 @@ object Drills {
 
     private fun literal(rng: Random, letters: String): Formula = atom(letters[rng.nextInt(letters.length)]).let { if (rng.nextDouble() < 0.3) not(it) else it }
 
-    private fun small(rng: Random, letters: String, depth: Int): Formula {
+    fun small(rng: Random, letters: String, depth: Int): Formula {
         if (depth == 0) return literal(rng, letters)
         val op = listOf(Op.AND, Op.OR, Op.IMP, Op.IMP, Op.IFF).let { if (rng.nextDouble() < 0.85) it.dropLast(1) else it }[rng.nextInt(4)]
         val f = Formula.Bin(op, small(rng, letters, depth - 1), small(rng, letters, if (rng.nextBoolean()) 0 else depth - 1))

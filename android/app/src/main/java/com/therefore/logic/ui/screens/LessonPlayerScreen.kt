@@ -33,6 +33,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -134,6 +137,8 @@ fun LessonPlayerScreen(
                 is LessonStep.SolverStep -> SolverLessonStep(vm, step, s.step)
                 is LessonStep.TreeStep -> TreeLessonStep(vm, step, s.step)
                 is LessonStep.OrderStep -> OrderLessonStep(vm, step, s.step)
+                is LessonStep.VennStep -> VennLessonStep(vm, step, s.step)
+                is LessonStep.ThreeStep -> ThreeLessonStep(vm, step, s.step)
                 is LessonStep.KripkeStep -> KripkeLessonStep(vm, step, s.step)
                 is LessonStep.TimelineStep -> TimelineLessonStep(vm, step, s.step)
                 is LessonStep.Guided -> BoardStep(vm, s.step, s.stepIndex == total - 1, coachFor(step, s.step), step.success)
@@ -176,6 +181,94 @@ private fun ReadStep(step: LessonStep.Read) {
             val uri = androidx.compose.ui.platform.LocalUriHandler.current
             OutlinedButton(onClick = { uri.openUri(url) }, Modifier.fillMaxWidth()) { Text(label) }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VennLessonStep(vm: LessonViewModel, step: LessonStep.VennStep, st: StepState) {
+    val p = LocalPalette.current
+    val d = st.venn ?: return
+    var tool by rememberSaveable { mutableStateOf(0) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Eyebrow("Venn diagram")
+        LogicText(step.prompt, style = MaterialTheme.typography.titleMedium)
+        Panel {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                step.statements.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                step.conclusion?.let { Text("∴ $it", style = MaterialTheme.typography.bodyLarge, color = p.accent, fontWeight = FontWeight.SemiBold) }
+            }
+        }
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf("Shade", "X", "Erase").forEachIndexed { i, label ->
+                SegmentedButton(tool == i, { tool = i }, SegmentedButtonDefaults.itemShape(i, 3)) { Text(label) }
+            }
+        }
+        com.therefore.logic.ui.components.VennBoard(step.terms, d, onTap = { vm.vennTap(it, tool) })
+        Text(
+            "Shade a region to say nothing is there (All, No). Put an X where something must be (Some). Diagram the \"All\" and \"No\" statements first.",
+            style = MaterialTheme.typography.bodySmall, color = p.muted,
+        )
+        if (!st.vennDrawn && !st.complete) TextButton(onClick = vm::vennCheck) { Text("What's missing?") }
+        if (st.vennDrawn && step.conclusion != null && !st.complete) {
+            Text("The premises are drawn. Does the diagram already show the conclusion?", style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { vm.vennJudge(true) }, Modifier.weight(1f)) { Text("Valid") }
+                OutlinedButton(onClick = { vm.vennJudge(false) }, Modifier.weight(1f)) { Text("Invalid") }
+            }
+        }
+        st.wrong?.let { if (!st.complete) Panel(color = p.sunk, border = false) { LogicText(it, color = p.ink) } }
+        if (st.complete) Panel(color = p.goodSoft, border = false) { LogicText(step.success, color = p.ink) }
+    }
+}
+
+@Composable
+private fun ThreeLessonStep(vm: LessonViewModel, step: LessonStep.ThreeStep, st: StepState) {
+    val p = LocalPalette.current
+    val v = st.three ?: return
+    val mid = step.logic.middle
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Eyebrow(step.logic.label)
+        LogicText(step.prompt, style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for ((letter, value) in v.toSortedMap()) {
+                val bg = when (value) { 2 -> p.goodSoft; 0 -> p.badSoft; else -> p.hintSoft }
+                Column(
+                    Modifier.weight(1f).clip(CardShape).background(bg).border(1.5.dp, p.line, CardShape)
+                        .clickable { vm.threeCycle(letter) }
+                        .semantics { contentDescription = "$letter is ${when (value) { 2 -> "true"; 0 -> "false"; else -> mid }}. Tap to change." }
+                        .padding(vertical = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("$letter", fontFamily = Mono, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Text(when (value) { 2 -> "true"; 0 -> "false"; else -> mid }, fontWeight = FontWeight.SemiBold,
+                        color = when (value) { 2 -> p.good; 0 -> p.bad; else -> p.hint })
+                }
+            }
+        }
+        Text("Tap a letter: true → $mid → false.", style = MaterialTheme.typography.bodySmall, color = p.muted)
+        Panel {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                step.formulas.forEachIndexed { i, fs ->
+                    val value = vm.threeValue(step, fs, v)
+                    val conclusion = step.goal == com.therefore.logic.content.ThreeGoal.COUNTEREXAMPLE && i == step.formulas.lastIndex
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        FormulaText((if (conclusion) "∴ " else "") + f(fs).show(), Modifier.weight(1f), style = FormulaStyle.copy(fontSize = 19.sp))
+                        val (fg, bg) = when (value) { 2 -> p.good to p.goodSoft; 0 -> p.bad to p.badSoft; else -> p.hint to p.hintSoft }
+                        Box(Modifier.clip(RoundedCornerShape(8.dp)).background(bg).padding(horizontal = 12.dp, vertical = 4.dp)) {
+                            Text(when (value) { 2 -> "TRUE"; 0 -> "FALSE"; else -> mid.uppercase() }, color = fg, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+        }
+        if (step.logic == com.therefore.logic.ext.ThreeLogic.LP) Text("In LP, a statement counts as true if it's true or both.", style = MaterialTheme.typography.bodySmall, color = p.muted)
+        if (step.goal == com.therefore.logic.content.ThreeGoal.ALL_ROWS) {
+            var rows = 1
+            repeat(v.size) { rows *= 3 }
+            Text("Rows tried: ${st.visited.size} of $rows", style = MaterialTheme.typography.bodyMedium, color = p.muted)
+        }
+        if (st.complete) Panel(color = p.goodSoft, border = false) { LogicText(step.success, color = p.ink) }
     }
 }
 

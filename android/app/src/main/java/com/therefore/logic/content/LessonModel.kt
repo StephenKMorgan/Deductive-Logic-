@@ -30,6 +30,8 @@ enum class WorldsGoal {
 /** How a worlds explorer reads its formulas: modal logic (□ ◇) or intuitionistic logic (states of knowledge). */
 enum class KLogic { MODAL, INTUITIONISTIC }
 
+enum class ThreeGoal { VALUE, COUNTEREXAMPLE, ALL_ROWS }
+
 enum class SolverGoal {
     /** Satisfy every clause. */
     SATISFY,
@@ -117,6 +119,34 @@ sealed interface LessonStep {
         val extra: List<String> = emptyList(),
         val why: String,
         val code: Boolean = false,
+        val success: String,
+    ) : LessonStep
+
+    /**
+     * A Venn diagram for categorical statements over [terms] (two or three circles). Shade and mark X's until the
+     * diagram shows the [statements]; with a [conclusion], then judge whether the diagram shows it too (valid).
+     */
+    data class VennStep(
+        override val title: String,
+        val prompt: String,
+        val terms: List<String>,
+        val statements: List<String>,
+        val conclusion: String? = null,
+        val success: String,
+    ) : LessonStep
+
+    /**
+     * A three-valued truth table: tap letters to cycle true → middle → false. [goal] VALUE wants the first formula to
+     * take [target] (0 false, 1 middle, 2 true); COUNTEREXAMPLE wants every premise designated and the last formula not;
+     * ALL_ROWS wants every row visited.
+     */
+    data class ThreeStep(
+        override val title: String,
+        val prompt: String,
+        val formulas: List<String>,
+        val logic: com.therefore.logic.ext.ThreeLogic,
+        val goal: ThreeGoal,
+        val target: Int = 0,
         val success: String,
     ) : LessonStep
 

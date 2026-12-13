@@ -13,7 +13,7 @@ import kotlin.random.Random
 private val QUIZ_ONLY = Spec(emptyList(), emptyList(), 1..1, 1..1, 2, 0.0, 4, 0.0, mapOf(GoalShape.ATOM to 1.0))
 
 /** A practice set: [n] questions from a pool, in a random order, with their options shuffled. */
-private fun quizSet(pool: List<Quiz>, n: Int, rng: Random, extra: List<LessonStep> = emptyList()): List<LessonStep> =
+internal fun quizSet(pool: List<Quiz>, n: Int, rng: Random, extra: List<LessonStep> = emptyList()): List<LessonStep> =
     pool.shuffled(rng).take(n).map { q ->
         val order = q.options.indices.shuffled(rng)
         q.copy(options = order.map { q.options[it] }, answer = order.indexOf(q.answer))

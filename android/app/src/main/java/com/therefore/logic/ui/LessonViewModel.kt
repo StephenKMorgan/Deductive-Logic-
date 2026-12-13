@@ -10,6 +10,7 @@ import com.therefore.logic.content.LessonDef
 import com.therefore.logic.content.LessonStep
 import com.therefore.logic.content.KLogic
 import com.therefore.logic.content.SolverGoal
+import com.therefore.logic.content.ThreeGoal
 import com.therefore.logic.content.WorldsGoal
 import com.therefore.logic.content.TableGoal
 import com.therefore.logic.content.WorldGoal
@@ -46,6 +47,11 @@ data class StepState(
     /** Put-in-order steps: how many pieces are placed, and the last wrong tap. */
     val placed: Int = 0,
     val wrong: String? = null,
+    /** A Venn diagram, and the learner's verdict once it's drawn. */
+    val venn: com.therefore.logic.ext.VennDiagram? = null,
+    val vennDrawn: Boolean = false,
+    /** A three-valued row (letter -> 0, 1 or 2). */
+    val three: Map<Char, Int>? = null,
     /** A truth tree. */
     val tree: com.therefore.logic.ext.TreeState? = null,
     /** A possible-worlds model, and how many changes have been tried (for "it can't be done" steps). */
@@ -98,6 +104,11 @@ class LessonViewModel(app: Application) : AndroidViewModel(app), BoardActions {
             evaluateWorld(step, StepState(props = props, rels = rels, worldsSeen = setOf(worldKey(props, rels))))
         }
         is LessonStep.OrderStep -> StepState()
+        is LessonStep.VennStep -> StepState(venn = com.therefore.logic.ext.VennDiagram())
+        is LessonStep.ThreeStep -> {
+            val values = step.formulas.flatMap { f(it).atoms() }.distinct().sorted().associateWith { 2 }
+            evaluateThree(step, StepState(three = values, visited = setOf(threeKey(values))))
+        }
         is LessonStep.TreeStep -> StepState(tree = com.therefore.logic.ext.Trees.start(step.premises.map(::f), f(step.conclusion)))
         is LessonStep.KripkeStep -> {
             val letters = step.formulas.flatMap { com.therefore.logic.ext.XParser.of(it).atoms() }.toSortedSet()
@@ -177,6 +188,83 @@ class LessonViewModel(app: Application) : AndroidViewModel(app), BoardActions {
         c.haptics.key()
         val st = evaluateTable(step, s.step.copy(values = values, visited = s.step.visited + mask(values)))
         if (st.found && !s.step.found) c.haptics.solved()
+        _state.value = s.copy(step = st)
+    }
+
+    // ----- Venn diagrams -----
+
+    fun vennCats(step: LessonStep.VennStep) = step.statements.map { com.therefore.logic.ext.Venn.parse(it, step.terms) }
+
+    /** Applies a tool to a region: 0 shades (or unshades), 1 places (or removes) an X, 2 clears it. */
+    fun vennTap(region: Int, tool: Int) {
+        val s = _state.value ?: return
+        val step = currentStep as? LessonStep.VennStep ?: return
+        val d = s.step.venn ?: return
+        if (s.step.complete || s.step.vennDrawn) return
+        val next = when (tool) {
+            0 -> d.copy(shaded = if (region in d.shaded) d.shaded - region else d.shaded + region, xs = d.xs - region)
+            1 -> d.copy(xs = if (region in d.xs) d.xs - region else d.xs + region, shaded = d.shaded - region)
+            else -> d.copy(shaded = d.shaded - region, xs = d.xs - region)
+        }
+        val drawn = com.therefore.logic.ext.Venn.matches(next, vennCats(step), step.terms.size)
+        val done = drawn && step.conclusion == null
+        if (done || drawn) c.haptics.accept() else c.haptics.key()
+        _state.value = s.copy(step = s.step.copy(venn = next, vennDrawn = drawn, complete = done, wrong = null))
+    }
+
+    /** Says what's still missing from the diagram. */
+    fun vennCheck() {
+        val s = _state.value ?: return
+        val step = currentStep as? LessonStep.VennStep ?: return
+        val d = s.step.venn ?: return
+        val why = com.therefore.logic.ext.Venn.problem(d, vennCats(step), step.terms, step.terms.size)
+        _state.value = s.copy(step = s.step.copy(wrong = why ?: "The diagram is right."))
+    }
+
+    fun vennJudge(valid: Boolean) {
+        val s = _state.value ?: return
+        val step = currentStep as? LessonStep.VennStep ?: return
+        val conclusion = step.conclusion ?: return
+        if (!s.step.vennDrawn || s.step.complete) return
+        val truth = com.therefore.logic.ext.Venn.valid(vennCats(step), com.therefore.logic.ext.Venn.parse(conclusion, step.terms), step.terms.size)
+        if (valid == truth) {
+            c.haptics.solved()
+            _state.value = s.copy(step = s.step.copy(complete = true, wrong = null))
+        } else {
+            c.haptics.reject()
+            _state.value = s.copy(step = s.step.copy(wrong = if (truth)
+                "Look again: the premises' diagram already shows the conclusion, so the argument is valid."
+            else "Look again: the diagram leaves room for the conclusion to be false, so the argument is invalid."))
+        }
+    }
+
+    // ----- Three-valued tables -----
+
+    private fun threeKey(v: Map<Char, Int>) = v.keys.sorted().fold(0) { acc, k -> acc * 3 + v.getValue(k) }
+
+    fun threeValue(step: LessonStep.ThreeStep, formula: String, v: Map<Char, Int>) = com.therefore.logic.ext.Three.eval(f(formula), v, step.logic)
+
+    private fun evaluateThree(step: LessonStep.ThreeStep, st: StepState): StepState {
+        val v = st.three!!
+        var rows = 1
+        repeat(v.size) { rows *= 3 }
+        val hit = when (step.goal) {
+            ThreeGoal.VALUE -> threeValue(step, step.formulas[0], v) == step.target
+            ThreeGoal.COUNTEREXAMPLE -> step.formulas.dropLast(1).all { com.therefore.logic.ext.Three.designated(threeValue(step, it, v), step.logic) } &&
+                !com.therefore.logic.ext.Three.designated(threeValue(step, step.formulas.last(), v), step.logic)
+            ThreeGoal.ALL_ROWS -> st.visited.size == rows
+        }
+        return st.copy(found = st.found || hit, complete = st.complete || hit)
+    }
+
+    /** Cycles a letter: true → middle → false → true. */
+    fun threeCycle(letter: Char) {
+        val s = _state.value ?: return
+        val step = currentStep as? LessonStep.ThreeStep ?: return
+        val v = s.step.three ?: return
+        val next = v + (letter to (v.getValue(letter) + 2) % 3)
+        val st = evaluateThree(step, s.step.copy(three = next, visited = s.step.visited + threeKey(next)))
+        if (st.complete && !s.step.complete) c.haptics.solved() else c.haptics.key()
         _state.value = s.copy(step = st)
     }
 

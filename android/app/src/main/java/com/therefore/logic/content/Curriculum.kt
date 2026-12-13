@@ -1362,13 +1362,20 @@ object Curriculum {
     )
 
     const val SECTION_COMPUTERS = "How computers do logic"
-    const val SECTION_TREES = "Another way to test arguments"
+    const val SECTION_TREES = "Other ways to test arguments"
+    const val SECTION_SKILLS = "Sharpen your skills"
     const val SECTION_NEW = "New kinds of logic"
     const val SECTION_META = "Logic about logic"
     const val SECTION_MATH = "Proof in mathematics"
     const val SECTION_LIFE = "Logic in real life"
 
-    val extraCourses get() = computingCourses + newLogicCourses + laterCourses
+    /** The extra courses in Learn-tab order; each section's courses sit together under one heading. */
+    val extraCourses: List<Course> get() {
+        val newLogic = newLogicCourses
+        return listOf(strategyCourse) + computingCourses + gatesCourse + newLogic.filter { it.section == SECTION_TREES } + syllogismCourse +
+            newLogic.filter { it.section == SECTION_NEW } + manyValuedCourse + knowledgeCourse +
+            laterCourses.filter { it.section == SECTION_META } + paradoxCourse + laterCourses.filter { it.section != SECTION_META }
+    }
 
     private val computingCourses = listOf(
         Course(
