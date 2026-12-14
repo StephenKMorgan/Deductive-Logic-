@@ -1,18 +1,16 @@
 Therefore: deductive logic proofs, one line at a time.
 
-**What's new in 3.2.0**
-- Truth Trees: test arguments by stacking and branching formulas and closing contradictions; open branches show the counterexample
-- Possible Worlds (modal logic): □ and ◇ on worlds and arrows you draw, axioms K, T, 4 and B, and "it can't be done" challenges
-- Logic of Time: always, eventually, next and until on a timeline, plus safety, liveness and model checking
-- Constructive Logic: why P ∨ ¬P isn't free, countermodels where knowledge grows, and proofs as programs
-- Logic about Logic: soundness, completeness, undecidability, the halting problem and Gödel's incompleteness theorems
-- Proofs About Numbers: induction, broken inductions and strong induction
-- Your Proofs in Lean: the rules you know as Lean code, and every finished propositional puzzle now shows "Your proof in Lean" on the results screen, with a button to open it in Lean's web editor
-- Everyday Arguments: hidden premises, formal and informal fallacies, and valid vs sound vs strong
-- Descriptions and Counting (Predicate tab): "the F", at most one, exactly one, and proofs with several quantifiers
-- New lesson tools: put-in-order steps, and fresh generated practice sets for the new courses
+**What's new in 3.3.0**
+- Free Play (Games tab): choose plain proofs, proofs with assumptions, or predicate logic, and a difficulty from Easy to Master
+- One-Line Challenge (Games tab): one premise, one complex conclusion. Nested assumptions, several contradictions, Peirce's law, and a premise that proves anything
+- Proof Strategy: work backward, reshape lines with Com, Impl and Dist, and choose direct, conditional or indirect proof, with practice that always needs those rules
+- Syllogisms: Aristotle's All, No and Some on an interactive Venn diagram. Shade, place X's, and judge validity
+- Logic Gates: gates as connectives, NAND builds everything, and adding binary numbers
+- Many-Valued Logic: true, false and unknown (Kleene), Łukasiewicz's conditional, fuzzy logic, and "both true and false" without explosion
+- Knowledge Puzzles: □ as "knows", the muddy children, and three logicians at a bar
+- Paradoxes: the liar, Russell's set, the barber, Curry's paradox and the heap
 
 **In the app**
-- 19 courses on the Learn tab and 7 on the Predicate tab
-- Games: Truth-tellers & Liars, Valid or Not?, Switchboard and Solver
+- 25 courses on the Learn tab and 7 on the Predicate tab
+- Games: Free Play, One-Line Challenge, Truth-tellers & Liars, Valid or Not?, Switchboard and Solver
 - Daily proofs with a calendar, streaks and a stats screen
