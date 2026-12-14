@@ -91,7 +91,7 @@ class LeanFlowTest {
     private val game get() = androidx.lifecycle.ViewModelProvider(rule.activity)[GameViewModel::class.java]
 
     @Test fun leanLessonAndProofView() {
-        waitFor("Courses")
+        tap("Learn"); waitFor("Propositional Logic")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Everyday Arguments"))
         shot("L0-learn-later-sections")
         openLesson("Your Proofs in Lean", "Meet Lean")

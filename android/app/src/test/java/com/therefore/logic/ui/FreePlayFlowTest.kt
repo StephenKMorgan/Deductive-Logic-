@@ -78,7 +78,7 @@ class FreePlayFlowTest {
     private val game get() = androidx.lifecycle.ViewModelProvider(rule.activity)[GameViewModel::class.java]
 
     @Test fun freePlayAndOneLine() {
-        waitFor("Courses")
+        tap("Learn"); waitFor("Propositional Logic")
         tap("Games")
         waitFor("Logic Games")
         shot("F0-games")

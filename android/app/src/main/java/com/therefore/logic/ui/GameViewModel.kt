@@ -99,7 +99,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app), BoardActions {
         return mode != Mode.DAILY || s.date == date.toString()
     }
 
-    /** Generates a new puzzle. Practice uses the course level; free play uses the chosen level. */
+    /** Plays a starred proof again, as free play. */
+    fun replay(saved: com.therefore.logic.data.SavedProof) {
+        val course = runCatching { Curriculum.byId(saved.courseId) }.getOrDefault(Curriculum.freePlay)
+        val s = Session.newGame(course.id, saved.level, Mode.FREE, saved.puzzle, Curriculum.playRules(course))
+        _state.value = s
+        persist(s)
+    }
+
     /** Generates a new puzzle. [date] picks which day's daily proof (past days can be caught up on). */
     suspend fun start(courseId: String, mode: Mode, level: Int? = null, lessonId: String? = null, date: LocalDate = LocalDate.now()) {
         val course = Curriculum.byId(courseId)

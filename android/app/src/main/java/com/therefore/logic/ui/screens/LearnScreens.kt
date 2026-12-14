@@ -87,128 +87,81 @@ fun BrandHeader(mark: String, title: String, subtitle: String, action: @Composab
     }
 }
 
+/** The Learn tab: courses grouped into classes, each a big card that folds away. */
 @Composable
-fun HomeScreen(
+fun LearnScreen(
     progress: Progress,
-    game: GameState?,
-    onResume: () -> Unit,
-    onDaily: () -> Unit,
+    folded: Set<String>?,
+    onFold: (Set<String>) -> Unit,
     onCourse: (String) -> Unit,
-    onSettings: () -> Unit,
-    onStats: () -> Unit = {},
-    onLesson: (String) -> Unit = {},
+    onRules: () -> Unit,
 ) {
     val p = LocalPalette.current
-    val today = LocalDate.now().toString()
-    // Sections that are folded away; finished sections start folded.
-    val sections = learnSections()
-    var folded by rememberSaveable {
-        mutableStateOf(sections.filter { s -> s.courses.all { c -> c.lessons.all { it.id in progress.lessonsDone } } }.map { it.title }.toSet())
-    }
-    val upNext = (Curriculum.courses + Curriculum.extraCourses).firstNotNullOfOrNull { c ->
-        c.lessons.firstOrNull { it.id !in progress.lessonsDone }?.let { c to it }
-    }
-    val day = progress.days[today]
-    val predDay = progress.predicateDays[today]
-    val solvedToday = listOfNotNull(day, predDay).count { !it.studied }
+    val classes = Curriculum.classes
+    fun complete(c: Curriculum.LogicClass) = c.courses.all { k -> k.lessons.all { it.id in progress.lessonsDone } }
+    // Until the learner folds something, finished classes start folded.
+    val shut = folded ?: classes.filter(::complete).map { it.code }.toSet()
+    val all = classes.flatMap { it.courses }
+    val total = all.sumOf { it.lessons.size }
+    val done = all.sumOf { c -> c.lessons.count { it.id in progress.lessonsDone } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            BrandHeader("∴", "Therefore", "Deductive logic proofs, one line at a time") {
-                androidx.compose.material3.TextButton(onClick = onStats) { Text("Stats") }
-                IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Settings", tint = p.muted) }
+            BrandHeader("∴", "Learn", "$done of $total lessons finished") {
+                androidx.compose.material3.TextButton(onClick = onRules) { Text("Rules") }
             }
         }
-        item {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (game != null && !game.done) {
-                    CardRow(onResume, bg = p.accentSoft, border = p.accent) {
-                        Column(Modifier.weight(1f)) {
-                            Eyebrow("Puzzle in progress")
-                            Text("${Curriculum.byId(game.courseId).title} · line ${game.lines.size + 1}", style = MaterialTheme.typography.titleSmall)
-                        }
-                        Text("Resume →", color = p.accent, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-                CardRow(onDaily) {
-                    Column(Modifier.weight(1f)) {
-                        Eyebrow("Daily proofs · $today")
-                        Text(
-                            when (solvedToday) { 0 -> "Two new proofs are ready"; 1 -> "1 of 2 solved today"; else -> "Both solved today" },
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text("${progress.streak} day streak", style = MaterialTheme.typography.bodySmall, color = p.muted)
-                    }
-                    Text(if (solvedToday == 2) "View →" else "Start →", color = p.accent, fontWeight = FontWeight.SemiBold)
-                }
-                upNext?.let { (c, lesson) ->
-                    CardRow({ onLesson(lesson.id) }) {
-                        Column(Modifier.weight(1f)) {
-                            Eyebrow("Up next · ${c.title}")
-                            Text(lesson.title, style = MaterialTheme.typography.titleMedium)
-                            Text(lesson.summary, style = MaterialTheme.typography.bodySmall, color = p.muted)
-                        }
-                        Text("Start →", color = p.accent, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-                val all = Curriculum.courses + Curriculum.extraCourses
-                val total = all.sumOf { it.lessons.size }
-                val done = all.sumOf { c -> c.lessons.count { it.id in progress.lessonsDone } }
-                Text("$done of $total lessons finished. Tap a heading to fold its section away.", style = MaterialTheme.typography.bodySmall, color = p.muted)
+        for (k in classes) {
+            val open = k.code !in shut
+            item(key = "class-" + k.code) {
+                ClassHeader(k, progress, open) { onFold(if (open) shut + k.code else shut - k.code) }
             }
-        }
-        for (section in sections) {
-            item(key = "section-" + section.title) {
-                val total = section.courses.sumOf { it.lessons.size }
-                val done = section.courses.sumOf { c -> c.lessons.count { it.id in progress.lessonsDone } }
-                val open = section.title !in folded
-                Column(
-                    Modifier.fillMaxWidth().clickable { folded = if (open) folded + section.title else folded - section.title }
-                        .semantics { contentDescription = "${section.title}, $done of $total lessons, ${if (open) "open" else "folded"}" }
-                        .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { SectionTitle(section.title) }
-                        Text("$done/$total", style = MaterialTheme.typography.bodySmall, color = if (done == total) p.good else p.muted, fontWeight = FontWeight.SemiBold)
-                        Text(if (open) "  ▾" else "  ▸", color = p.muted)
-                    }
-                    if (open) Text(section.about, style = MaterialTheme.typography.bodyMedium, color = p.muted)
-                }
-            }
-            if (section.title !in folded) items(section.courses, key = { "course-" + it.id }) { c ->
-                CourseRow(section.start + section.courses.indexOf(c), c, progress, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { onCourse(c.id) }
+            if (open) items(k.courses, key = { "course-" + it.id }) { c ->
+                CourseRow(k.courses.indexOf(c) + 1, c, progress, Modifier.padding(start = 24.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)) { onCourse(c.id) }
             }
         }
     }
 }
 
-/** A heading on the Learn tab with its courses; [start] is the first course's number. */
-private class LearnSection(val title: String, val about: String, val courses: List<Course>, val start: Int)
-
-private fun learnSections(): List<LearnSection> {
-    val out = ArrayList<LearnSection>()
-    val basics = Curriculum.courses.filter { !it.advanced }
-    out += LearnSection("Courses", "Each course adds new rules. Puzzles get longer as you solve more: the dots show your level.", basics, 1)
-    out += LearnSection("Advanced", "Proofs with assumptions: suppose something, see where it leads, then close the subproof.", Curriculum.courses.filter { it.advanced }, basics.size + 1)
-    var n = Curriculum.courses.size + 1
-    for ((title, cs) in Curriculum.extraCourses.groupBy { it.section ?: "" }) {
-        out += LearnSection(title, SECTION_ABOUT[title] ?: "", cs, n)
-        n += cs.size
+/** A class's big header card: code, title, progress bar, and a fold chevron. The whole card is the tap target. */
+@Composable
+private fun ClassHeader(k: Curriculum.LogicClass, progress: Progress, open: Boolean, onToggle: () -> Unit) {
+    val p = LocalPalette.current
+    val total = k.courses.sumOf { it.lessons.size }
+    val done = k.courses.sumOf { c -> c.lessons.count { it.id in progress.lessonsDone } }
+    val finished = total > 0 && done == total
+    Column(
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp).fillMaxWidth().clip(CardShape)
+            .background(if (open) p.accentSoft else p.surface).border(1.5.dp, if (open) p.accent else p.line, CardShape)
+            .clickable(onClick = onToggle)
+            .semantics { contentDescription = "${k.code} ${k.title}, $done of $total lessons, ${if (open) "open" else "folded"}" }
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(k.code.uppercase(), style = MaterialTheme.typography.labelMedium, color = if (finished) p.good else p.accent, fontWeight = FontWeight.Bold)
+                Text(k.title, style = MaterialTheme.typography.titleLarge)
+            }
+            Box(Modifier.size(44.dp).clip(CircleShape).background(p.surface), contentAlignment = Alignment.Center) {
+                Text(if (open) "▴" else "▾", fontSize = 22.sp, color = p.accent, fontWeight = FontWeight.Bold)
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.line)) {
+            if (done > 0) Box(
+                Modifier.fillMaxWidth(done.toFloat() / total).height(8.dp).clip(RoundedCornerShape(4.dp))
+                    .background(if (finished) p.good else p.accent),
+            )
+        }
+        Text(
+            "$done of $total lessons · ${k.courses.size} course${if (k.courses.size == 1) "" else "s"}" + if (finished) " · complete" else "",
+            style = MaterialTheme.typography.bodySmall, color = p.muted,
+        )
+        if (open) Text(k.about, style = MaterialTheme.typography.bodyMedium, color = p.muted)
     }
-    return out
 }
-
-private val SECTION_ABOUT = mapOf(
-    Curriculum.SECTION_COMPUTERS to "Programs called SAT solvers check logic at a scale no person could. Learn the shape they use, their one rule, and how they search.",
-    Curriculum.SECTION_SKILLS to "Strategy for harder proofs, built around the rules people find trickiest.",
-    Curriculum.SECTION_TREES to "Test arguments without writing a proof: truth trees and Venn diagrams.",
-    Curriculum.SECTION_NEW to "Logic about what must be, what will be, and what can be shown.",
-    Curriculum.SECTION_META to "What logic can and can't do: why the rules work, and the limits no rules can pass.",
-    Curriculum.SECTION_MATH to "How mathematicians prove things about infinitely many numbers, and how computers check those proofs.",
-    Curriculum.SECTION_LIFE to "Putting it to work on real arguments.",
-)
 
 @Composable
-private fun CardRow(onClick: () -> Unit, bg: Color = LocalPalette.current.surface, border: Color = LocalPalette.current.line, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+internal fun CardRow(onClick: () -> Unit, bg: Color = LocalPalette.current.surface, border: Color = LocalPalette.current.line, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(CardShape).background(bg).border(1.dp, border, CardShape).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -263,27 +216,6 @@ private fun LessonRing(n: Int, done: Int, total: Int) {
             )
         }
         Text("$n", fontFamily = Mono, fontWeight = FontWeight.SemiBold, color = if (complete) p.good else p.muted)
-    }
-}
-
-/** The Predicate tab: courses on ∀, ∃ and the four quantifier rules. */
-@Composable
-fun PredicateScreen(progress: Progress, onCourse: (String) -> Unit) {
-    val p = LocalPalette.current
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item { BrandHeader("∀", "Predicate Logic", "All, some, and the things in between") }
-        item {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "Propositional logic treats each statement as a single letter. Predicate logic looks inside: it can say that everything, or something, has a property. That's what you need for arguments like \"all humans are mortal; Socrates is human; so Socrates is mortal\".",
-                    style = MaterialTheme.typography.bodyMedium, color = p.muted,
-                )
-                SectionTitle("Courses")
-            }
-        }
-        itemsIndexed(Curriculum.predicateCourses) { i, c ->
-            CourseRow(i + 1, c, progress, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { onCourse(c.id) }
-        }
     }
 }
 
@@ -421,7 +353,7 @@ private fun DayCell(d: LocalDate, today: LocalDate, selected: LocalDate, progres
 }
 
 @Composable
-private fun DailyCard(title: String, about: String, result: com.therefore.logic.data.DayResult?, inProgress: Boolean, past: Boolean, onStart: () -> Unit) {
+internal fun DailyCard(title: String, about: String, result: com.therefore.logic.data.DayResult?, inProgress: Boolean, past: Boolean, onStart: () -> Unit) {
     val p = LocalPalette.current
     Panel(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

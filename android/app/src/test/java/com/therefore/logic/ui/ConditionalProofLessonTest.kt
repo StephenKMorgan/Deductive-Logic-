@@ -59,7 +59,7 @@ class ConditionalProofLessonTest {
     }
 
     @Test fun conditionalProofLesson() {
-        waitFor("Courses")
+        tap("Learn"); waitFor("Propositional Logic")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Conditional Proof"))
         tap("Conditional Proof")
         waitFor("Assumptions")

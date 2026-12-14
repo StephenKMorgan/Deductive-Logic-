@@ -59,10 +59,10 @@ class PredicateLogicTest {
     }
 
     @Test fun predicateTab() {
-        waitFor("Courses")
-        tap("Predicate")
-        waitFor("Predicate Logic")
+        tap("Learn"); waitFor("Propositional Logic")
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Predicate Logic"))
         shot("P1-tab")
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Quantifiers"))
         tap("Quantifiers")
         waitFor("Lessons")
         shot("P2-course")

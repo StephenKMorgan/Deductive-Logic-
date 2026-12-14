@@ -59,7 +59,7 @@ class IndirectProofLessonTest {
     }
 
     @Test fun contradictionTurnsRed() {
-        waitFor("Courses")
+        tap("Learn"); waitFor("Propositional Logic")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Indirect Proof"))
         tap("Indirect Proof")
         waitFor("Lessons")

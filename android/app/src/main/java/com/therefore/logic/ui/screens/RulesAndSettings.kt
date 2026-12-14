@@ -75,7 +75,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun RulesScreen() {
+fun RulesScreen(onBack: (() -> Unit)? = null) {
     val p = LocalPalette.current
     val symbols = listOf(
         listOf("¬", "Negation", "\"not P\"", "~P"),
@@ -86,7 +86,9 @@ fun RulesScreen() {
         listOf("∴", "Therefore", "the conclusion", ":."),
     )
     Column(Modifier.fillMaxSize()) {
-    BrandHeader("§", "Rules", "The cheat sheet, always at hand")
+    BrandHeader("§", "Rules", "The cheat sheet, always at hand") {
+        if (onBack != null) androidx.compose.material3.TextButton(onClick = onBack) { Text("Close") }
+    }
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { SectionTitle("Symbols") }
         item {
@@ -171,6 +173,7 @@ fun SettingsScreen(
     onAccent: (com.therefore.logic.data.AccentTheme) -> Unit,
     onTextSize: (com.therefore.logic.data.TextSize) -> Unit,
     onStats: () -> Unit,
+    onRules: () -> Unit = {},
     onHaptics: (Boolean) -> Unit,
     onReminder: (Boolean, Int) -> Unit,
     onReset: () -> Unit,
@@ -286,6 +289,7 @@ fun SettingsScreen(
             }
             item { SectionTitle("Your progress") }
             item { androidx.compose.material3.Button(onClick = onStats, Modifier.fillMaxWidth()) { Text("See your stats and charts") } }
+            item { androidx.compose.material3.OutlinedButton(onClick = onRules, Modifier.fillMaxWidth()) { Text("Rules reference") } }
             item {
                 Panel {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

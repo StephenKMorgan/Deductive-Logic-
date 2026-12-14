@@ -80,9 +80,10 @@ class CalendarStatsThemeTest {
     }
 
     @Test fun calendarThemesAndStats() {
-        waitFor("Courses")
+        tap("Learn"); waitFor("Propositional Logic")
         seed()
-        tap("Daily")
+        tap("Home")
+        rule.onNode(hasContentDescription("Open the calendar", substring = true)).performClick()
         waitFor("Daily predicate proof")
         Thread.sleep(300); rule.waitForIdle()
         shot("Q1-calendar")
@@ -94,8 +95,8 @@ class CalendarStatsThemeTest {
         shot("Q2-past-day")
 
         // Stats, from the home screen.
-        tap("Learn")
-        waitFor("Courses")
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        waitFor("Today's proofs")
         tap("Stats")
         waitFor("Proofs solved per day")
         Thread.sleep(300); rule.waitForIdle()
@@ -111,7 +112,7 @@ class CalendarStatsThemeTest {
         Thread.sleep(300); rule.waitForIdle()
         shot("Q5-settings-teal")
         tapDesc("Back")
-        waitFor("Courses")
+        waitFor("Today's proofs")
         shot("Q6-home-teal")
         // Graphite with true black.
         tapDesc("Settings")
@@ -121,7 +122,7 @@ class CalendarStatsThemeTest {
         Thread.sleep(300); rule.waitForIdle()
         shot("Q7-settings-graphite-black")
         tapDesc("Back")
-        waitFor("Courses")
+        waitFor("Today's proofs")
         shot("Q8-home-graphite-black")
     }
 }

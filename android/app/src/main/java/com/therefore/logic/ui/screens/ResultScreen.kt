@@ -75,7 +75,14 @@ private val TRAP_LESSONS = mapOf(
 )
 
 @Composable
-fun ResultScreen(state: GameState, onBack: () -> Unit, onNext: () -> Unit, onLesson: () -> Unit) {
+fun ResultScreen(
+    state: GameState,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+    onLesson: () -> Unit,
+    saved: Boolean = false,
+    onSave: () -> Unit = {},
+) {
     val p = LocalPalette.current
     val context = LocalContext.current
     val r = state.result ?: return
@@ -204,6 +211,9 @@ fun ResultScreen(state: GameState, onBack: () -> Unit, onNext: () -> Unit, onLes
             rulesUsed.forEach { rule -> item { RuleCard(rule) } }
             item {
                 Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.TextButton(onClick = onSave, Modifier.fillMaxWidth()) {
+                        Text(if (saved) "★  Saved: it's on your Home tab" else "☆  Save this proof")
+                    }
                     if (state.isDaily) {
                         Button(onClick = {
                             val text = "Therefore · ${course.title} ${state.date}\nGrade ${r.grade} ${"★".repeat(r.stars)}${"☆".repeat(3 - r.stars)} · " +
@@ -216,7 +226,8 @@ fun ResultScreen(state: GameState, onBack: () -> Unit, onNext: () -> Unit, onLes
                         Button(onClick = onNext, Modifier.fillMaxWidth()) {
                             Text(if (state.mode == com.therefore.logic.data.Mode.FREE) "Another level ${state.level} puzzle" else "Next practice puzzle")
                         }
-                        OutlinedButton(onClick = onLesson, Modifier.fillMaxWidth()) { Text("Back to the course") }
+                        val realCourse = com.therefore.logic.content.Curriculum.allCourses.any { it.id == state.courseId }
+                        OutlinedButton(onClick = onLesson, Modifier.fillMaxWidth()) { Text(if (realCourse) "Back to the course" else "Done") }
                     }
                 }
             }

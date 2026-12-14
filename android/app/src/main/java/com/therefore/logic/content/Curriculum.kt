@@ -1424,7 +1424,44 @@ object Curriculum {
         emptyList(),
     )
 
-    fun byId(id: String): Course = when (id) {
+    /** A class on the Learn tab: a numbered group of courses, taken roughly in order. */
+    data class LogicClass(val code: String, val title: String, val about: String, val courses: List<Course>)
+
+    val classes: List<LogicClass> get() = listOf(
+        LogicClass("Logic 101", "Propositional Logic", "The 18 rules, one course at a time, then strategy for harder proofs.", courses.filter { !it.advanced } + strategyCourse),
+        LogicClass("Logic 102", "Proof Methods", "Assumptions, truth trees and Venn diagrams: other ways to prove and test.", courses.filter { it.advanced } + newLogicCourses.filter { it.id == "trees" } + syllogismCourse),
+        LogicClass("Logic 110", "Reasoning in Real Life", "Hidden premises, fallacies, and what makes an argument good.", listOf(everydayCourse)),
+        LogicClass("Logic 201", "Predicate Logic", "All, some, relations and identity: looking inside statements.", predicateCourses),
+        LogicClass("Logic 301", "Beyond Classical Logic", "Possibility, time, knowledge, constructive proof and extra truth values.", newLogicCourses.filter { it.section == SECTION_NEW } + manyValuedCourse + knowledgeCourse),
+        LogicClass("Logic 310", "Logic and Computers", "SAT solvers, circuits, and proofs a computer can check.", computingCourses + gatesCourse + leanCourse),
+        LogicClass("Logic 401", "Foundations", "Why the rules work, where they stop, and proofs about numbers.", listOf(metaCourse, paradoxCourse, inductionCourse)),
+    )
+
+    fun classOf(c: Course): LogicClass? = classes.firstOrNull { c in it.courses }
+
+    const val REVIEW_PREFIX = "review-"
+
+    /** Rules a review puzzle can focus on: the propositional ones the generator builds puzzles with. */
+    fun reviewable(r: Rule) = r in ALL
+
+    /** Practice built from the rules you get wrong most: id "review-Com.Impl.Dist". */
+    fun reviewId(rules: List<Rule>) = REVIEW_PREFIX + rules.joinToString(".") { it.name }
+
+    private fun reviewCourse(id: String): Course {
+        val focus = id.removePrefix(REVIEW_PREFIX).split(".").mapNotNull { n -> Rule.entries.firstOrNull { it.name == n } }.filter(::reviewable)
+        return Course(
+            id, "Review My Mistakes", focus.joinToString(" · ") { it.abbr }, "Puzzles that need the rules you've missed most.",
+            Spec(ALL, focus, 2..4, 2..8, 4, 0.25, 9, 0.1, mapOf(ATOM to 2.0, NEG to 2.0, IMP to 1.0, OR to 1.0, AND to 1.0)),
+            emptyList(),
+        )
+    }
+
+    fun byId(id: String): Course = when {
+        id.startsWith(REVIEW_PREFIX) -> reviewCourse(id)
+        else -> byIdPlain(id)
+    }
+
+    private fun byIdPlain(id: String): Course = when (id) {
         DAILY_ID -> daily
         DAILY_PRED_ID -> dailyPredicate
         FREE_PLAY_ID -> freePlay

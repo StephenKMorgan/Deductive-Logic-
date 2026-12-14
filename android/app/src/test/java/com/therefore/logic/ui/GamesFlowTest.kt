@@ -61,7 +61,7 @@ class GamesFlowTest {
     private val games get() = androidx.lifecycle.ViewModelProvider(rule.activity)[GamesViewModel::class.java]
 
     @Test fun playEachGame() {
-        waitFor("Courses")
+        tap("Learn"); waitFor("Propositional Logic")
         tap("Games")
         waitFor("Logic Games")
         shot("G1-hub")

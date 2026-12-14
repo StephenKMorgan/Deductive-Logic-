@@ -77,7 +77,7 @@ class LearnProgressTest {
     private val container get() = (rule.activity.application as com.therefore.logic.TheApp).container
 
     @Test fun ringsUpNextAndFolding() {
-        waitFor("Courses")
+        tap("Learn"); waitFor("Propositional Logic")
         // Finish every lesson in the first course and one in the second.
         val first = com.therefore.logic.content.Curriculum.courses[0]
         val second = com.therefore.logic.content.Curriculum.courses[1]
@@ -85,17 +85,22 @@ class LearnProgressTest {
             for (l in first.lessons + second.lessons.take(1)) container.db.lessons().markDone(com.therefore.logic.data.LessonDone(l.id, System.currentTimeMillis()))
         }
         Thread.sleep(500)
+        // Up next, on the Home tab.
+        tap("Home")
         waitFor(second.lessons[1].title)
+        shot("R0-home")
+        tap("Learn")
         rule.waitUntil(5000) { rule.onAllNodes(hasContentDescription("Course 1, ${first.lessons.size} of ${first.lessons.size} lessons finished")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithContentDescription("Course 2, 1 of ${second.lessons.size} lessons finished").assertExists()
         shot("R1-learn-rings")
         // Fold the first section: its courses disappear.
-        rule.onNode(hasContentDescription("Courses,", substring = true)).performClick()
+        rule.onNode(hasContentDescription("Logic 101", substring = true)).performClick()
         rule.waitUntil(3000) { rule.onAllNodesWithText(first.title).fetchSemanticsNodes().isEmpty() }
         shot("R2-learn-folded")
-        rule.onNode(hasContentDescription("Courses,", substring = true)).performClick()
+        rule.onNode(hasContentDescription("Logic 101", substring = true)).performClick()
         waitFor(first.title)
         // Up next opens the lesson.
+        tap("Home")
         tap(second.lessons[1].title)
         waitFor("Step 1 of")
     }

@@ -59,7 +59,7 @@ class LessonFlowTest {
     }
 
     @Test fun tutorialLessonThenFreePlay() {
-        waitFor("Courses")
+        tap("Learn"); waitFor("Propositional Logic")
         tap("If–Then Basics")
         waitFor("Your first proof")
         shot("L1-course-page")

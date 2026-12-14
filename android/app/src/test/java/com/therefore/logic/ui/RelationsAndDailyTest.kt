@@ -59,9 +59,8 @@ class RelationsAndDailyTest {
     }
 
     @Test fun relationsAndDailyPredicate() {
-        waitFor("Courses")
-        tap("Predicate")
-        waitFor("Predicate Logic")
+        tap("Learn"); waitFor("Propositional Logic")
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Predicate Logic"))
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Relations"))
         shot("R1-tab")
         tap("Relations")
@@ -90,7 +89,7 @@ class RelationsAndDailyTest {
         tapDesc("Back to courses")
 
         // The Daily tab now has two daily proofs.
-        tap("Daily")
+        tap("Home")
         rule.waitForIdle()
         shot("R5-daily-tab")
         rule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Start Daily predicate proof"))

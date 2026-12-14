@@ -106,7 +106,7 @@ class SixCoursesFlowTest {
     }
 
     @Test fun vennThreeValuesAndStrategy() {
-        waitFor("Courses")
+        tap("Learn"); waitFor("Propositional Logic")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Proof Strategy"))
         shot("V0-learn-skills")
 

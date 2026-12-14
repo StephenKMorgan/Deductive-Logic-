@@ -57,7 +57,7 @@ class AppFlowTest {
     }
 
     @Test fun learnSolveAndGrade() {
-        waitFor("Courses")
+        tap("Learn"); waitFor("Propositional Logic")
         shot("1-home")
 
         tap("If–Then Basics")
@@ -107,7 +107,7 @@ class AppFlowTest {
 
     /** "Next practice puzzle" on the results screen must open the new puzzle, not the course page. */
     @Test fun nextPuzzleOpensTheBoard() {
-        waitFor("Courses")
+        tap("Learn"); waitFor("Propositional Logic")
         tap("If–Then Basics")
         waitFor("Lessons")
         tap("Practice · Level 1")

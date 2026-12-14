@@ -72,7 +72,7 @@ class SatCourseTest {
     }
 
     @Test fun solverLessonAndGame() {
-        waitFor("Courses")
+        tap("Learn"); waitFor("Propositional Logic")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("How Computers Solve Logic"))
         shot("S1-learn-section")
         tap("How Computers Solve Logic")
@@ -128,7 +128,7 @@ class SatCourseTest {
 
         // The Solver game, played to the end through the view model.
         tapDesc("Back to courses")
-        waitFor("How computers do logic")
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Logic and Computers"))
         tap("Games")
         waitFor("Logic Games")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Solver"))

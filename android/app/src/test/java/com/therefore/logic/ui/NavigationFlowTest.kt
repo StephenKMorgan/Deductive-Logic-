@@ -59,7 +59,7 @@ class NavigationFlowTest {
     }
 
     @Test fun ruleDropdownAndTabs() {
-        waitFor("Courses")
+        tap("Learn"); waitFor("Propositional Logic")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Grandmaster"))
         tap("Grandmaster")
         waitFor("Lessons")
@@ -79,16 +79,17 @@ class NavigationFlowTest {
         tapDesc("Leave puzzle")
         waitFor("Resume practice puzzle")
         tapDesc("Back to courses")
-        rule.onNode(hasScrollAction()).performScrollToIndex(0)
+        tap("Home")
         waitFor("Resume")
-
-        tap("Daily")
         waitFor("day streak")
         shot("9-daily")
+        tap("Learn")
+        rule.onNode(hasScrollAction()).performScrollToIndex(0)
         tap("Rules")
         waitFor("Rules of inference")
         shot("10-rules")
-        tap("Learn")
+        tap("Close")
+        tap("Home")
         tapDesc("Settings")
         waitFor("Notation")
         shot("11-settings")

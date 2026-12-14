@@ -36,8 +36,11 @@ class DarkThemeTest {
         rule.waitUntil(5000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun darkScreens() {
-        waitFor("Courses")
-        shot("dark-1-home")
+        waitFor("Today's proofs")
+        shot("dark-0-home")
+        rule.onAllNodesWithText("Learn")[0].performClick()
+        waitFor("Propositional Logic")
+        shot("dark-1-learn")
         rule.onNodeWithText("Chains & Choices").performClick()
         waitFor("Lessons")
         rule.onNodeWithText("Practice · Level 1").performClick()

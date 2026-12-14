@@ -89,7 +89,7 @@ class NewLogicFlowTest {
     private fun on(desc: String) = rule.onNode(hasContentDescription(desc)).performScrollTo().performClick()
 
     @Test fun newKindsOfLogic() {
-        waitFor("Courses")
+        tap("Learn"); waitFor("Propositional Logic")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Constructive Logic"))
         shot("N0-learn-sections")
 

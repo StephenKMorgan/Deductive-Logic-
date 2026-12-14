@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,7 +32,7 @@ import com.therefore.logic.data.ThemeMode
 import com.therefore.logic.reminder.Reminders
 import com.therefore.logic.ui.screens.DailyScreen
 import com.therefore.logic.ui.screens.HomeScreen
-import com.therefore.logic.ui.screens.PredicateScreen
+import com.therefore.logic.ui.screens.LearnScreen
 import com.therefore.logic.ui.screens.StatsScreen
 import com.therefore.logic.ui.screens.GamesScreen
 import com.therefore.logic.ui.screens.GameId
@@ -55,9 +56,9 @@ import kotlinx.coroutines.withContext
 
 private object Routes {
     const val HOME = "home"
+    const val LEARN = "learn"
     const val DAILY = "daily"
     const val RULES = "rules"
-    const val PREDICATE = "predicate"
     const val GAMES = "games"
     const val STATS = "stats"
     const val SETTINGS = "settings"
@@ -70,8 +71,7 @@ private object Routes {
 }
 
 private val TABS = listOf(
-    Triple(Routes.HOME, "Learn", "∴"), Triple(Routes.PREDICATE, "Predicate", "∀"), Triple(Routes.GAMES, "Games", "◆"),
-    Triple(Routes.DAILY, "Daily", "◷"), Triple(Routes.RULES, "Rules", "§"),
+    Triple(Routes.HOME, "Home", "◷"), Triple(Routes.LEARN, "Learn", "∴"), Triple(Routes.GAMES, "Games", "◆"),
 )
 
 @Composable
@@ -82,6 +82,14 @@ fun ThereforeApp(vm: GameViewModel, settings: Settings, openDaily: Boolean) {
     val gamesVm: GamesViewModel = viewModel()
     val scope = rememberCoroutineScope()
     val progress by container.progress.progress.collectAsStateWithLifecycle(Progress())
+    val library by container.library.library.collectAsStateWithLifecycle(com.therefore.logic.data.Library())
+    val attempts by container.progress.attempts.collectAsStateWithLifecycle(emptyList())
+    // The three propositional rules you've picked most often on rejected lines.
+    val tricky = remember(attempts) {
+        com.therefore.logic.data.Stats.compute(attempts, progress, java.time.LocalDate.now()).trickyRules
+            .mapNotNull { (abbr, _) -> com.therefore.logic.engine.Rule.entries.firstOrNull { it.abbr == abbr } }
+            .filter(Curriculum::reviewable).take(3)
+    }
     val game by vm.state.collectAsStateWithLifecycle()
     val loaded by vm.loaded.collectAsStateWithLifecycle()
     val backStack by nav.currentBackStackEntryAsState()
@@ -94,7 +102,8 @@ fun ThereforeApp(vm: GameViewModel, settings: Settings, openDaily: Boolean) {
     fun play(courseId: String, mode: Mode, level: Int? = null, lessonId: String? = null, fresh: Boolean = false, date: java.time.LocalDate = java.time.LocalDate.now()) = scope.launch {
         if (fresh || !vm.hasGame(courseId, mode, lessonId, level, date)) vm.start(courseId, mode, level, lessonId, date)
         withContext(Dispatchers.Main.immediate) {
-            val back = if (Curriculum.isDaily(courseId)) Routes.DAILY else Routes.course(courseId)
+            val fromCalendar = runCatching { nav.getBackStackEntry(Routes.DAILY) }.isSuccess
+            val back = if (Curriculum.isDaily(courseId)) (if (fromCalendar) Routes.DAILY else Routes.HOME) else Routes.course(courseId)
             nav.navigate(Routes.PLAY) { popUpTo(back); launchSingleTop = true }
         }
     }
@@ -120,22 +129,31 @@ fun ThereforeApp(vm: GameViewModel, settings: Settings, openDaily: Boolean) {
         NavHost(nav, startDestination = Routes.HOME, Modifier.padding(pad)) {
             composable(Routes.HOME) {
                 HomeScreen(
-                    progress, game,
+                    progress, game, library, tricky,
+                    dailyInProgress = { id -> vm.hasGame(id, Mode.DAILY) },
                     onResume = { nav.navigate(if (game?.done == true) Routes.RESULT else Routes.PLAY) },
-                    onDaily = { nav.navigate(Routes.DAILY) { popUpTo(Routes.HOME) { saveState = true }; launchSingleTop = true } },
-                    onCourse = { nav.navigate(Routes.course(it)) },
+                    onDaily = { id -> play(id, Mode.DAILY) },
+                    onCalendar = { nav.navigate(Routes.DAILY) },
+                    onLesson = { nav.navigate(Routes.lesson(it)) },
+                    onReview = { rules -> play(Curriculum.reviewId(rules), Mode.FREE, 3, fresh = true) },
+                    onReplay = { saved -> vm.replay(saved); nav.navigate(Routes.PLAY) { launchSingleTop = true } },
                     onSettings = { nav.navigate(Routes.SETTINGS) },
                     onStats = { nav.navigate(Routes.STATS) },
-                    onLesson = { nav.navigate(Routes.lesson(it)) },
+                )
+            }
+            composable(Routes.LEARN) {
+                LearnScreen(
+                    progress, library.folded,
+                    onFold = { codes -> container.scope.launch { container.library.setFolded(codes) } },
+                    onCourse = { nav.navigate(Routes.course(it)) },
+                    onRules = { nav.navigate(Routes.RULES) },
                 )
             }
             composable(Routes.DAILY) {
                 DailyScreen(progress, inProgress = { id, date -> vm.hasGame(id, Mode.DAILY, date = date) }) { id, date -> play(id, Mode.DAILY, date = date) }
             }
-            composable(Routes.RULES) { RulesScreen() }
-            composable(Routes.PREDICATE) { PredicateScreen(progress) { nav.navigate(Routes.course(it)) } }
+            composable(Routes.RULES) { RulesScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.STATS) {
-                val attempts by container.progress.attempts.collectAsStateWithLifecycle(emptyList())
                 StatsScreen(com.therefore.logic.data.Stats.compute(attempts, progress, java.time.LocalDate.now()), progress) { nav.popBackStack() }
             }
             composable(Routes.GAMES) { GamesScreen(gamesVm) { nav.navigate(it.route) } }
@@ -168,6 +186,8 @@ fun ThereforeApp(vm: GameViewModel, settings: Settings, openDaily: Boolean) {
                 val courseId = Curriculum.lesson(id).first.id
                 LessonPlayerScreen(
                     lessonVm, progress,
+                    bookmarked = id in library.lessons,
+                    onBookmark = { container.scope.launch { container.library.toggleLesson(id) } },
                     onClose = { nav.popBackStack() },
                     onNextLesson = { next -> nav.navigate(Routes.lesson(next)) { popUpTo(Routes.course(courseId)) } },
                     onFreePlay = { level -> play(courseId, Mode.FREE, level, id, fresh = true) },
@@ -190,11 +210,18 @@ fun ThereforeApp(vm: GameViewModel, settings: Settings, openDaily: Boolean) {
                 val s = game
                 if (s?.result == null) { LaunchedEffect(Unit) { if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack() }; return@composable }
                 val back = {
-                    if (s.isDaily) nav.navigate(Routes.DAILY) { popUpTo(Routes.HOME); launchSingleTop = true }
-                    else nav.navigate(Routes.course(s.courseId)) { popUpTo(Routes.HOME); launchSingleTop = true }
+                    val realCourse = Curriculum.allCourses.any { it.id == s.courseId }
+                    when {
+                        s.isDaily -> nav.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true }; launchSingleTop = true }
+                        realCourse -> nav.navigate(Routes.course(s.courseId)) { popUpTo(Routes.LEARN); launchSingleTop = true }
+                        else -> nav.popBackStack()
+                    }
                 }
+                val saved = com.therefore.logic.data.SavedProof(s.courseId, s.level, s.puzzle, 0L)
                 ResultScreen(
                     s,
+                    saved = library.proofs.any { it.key == saved.key },
+                    onSave = { container.scope.launch { container.library.toggleProof(saved.copy(savedAt = System.currentTimeMillis())) } },
                     onBack = { back() },
                     onNext = {
                         play(s.courseId, s.mode, if (s.mode == Mode.FREE) s.level else null, s.lessonId, fresh = true,
@@ -212,12 +239,13 @@ fun ThereforeApp(vm: GameViewModel, settings: Settings, openDaily: Boolean) {
                     onAccent = { v -> container.scope.launch { container.settings.setAccent(v) } },
                     onTextSize = { v -> container.scope.launch { container.settings.setTextSize(v) } },
                     onStats = { nav.navigate(Routes.STATS) },
+                    onRules = { nav.navigate(Routes.RULES) },
                     onHaptics = { v -> container.scope.launch { container.settings.setHaptics(v) } },
                     onReminder = { on, at ->
                         container.scope.launch { container.settings.setReminder(on, at) }
                         if (on) Reminders.schedule(context, at) else Reminders.cancel(context)
                     },
-                    onReset = { vm.resetAll(); container.scope.launch { container.games.reset() } },
+                    onReset = { vm.resetAll(); container.scope.launch { container.games.reset(); container.library.reset() } },
                 )
             }
         }

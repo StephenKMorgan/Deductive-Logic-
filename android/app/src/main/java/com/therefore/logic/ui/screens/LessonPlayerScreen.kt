@@ -83,6 +83,8 @@ fun LessonPlayerScreen(
     onFreePlay: (level: Int) -> Unit,
     /** For courses practised with generated exercise sets: open a fresh set. */
     onPracticeSet: () -> Unit = {},
+    bookmarked: Boolean = false,
+    onBookmark: () -> Unit = {},
 ) {
     val p = LocalPalette.current
     val state by vm.state.collectAsStateWithLifecycle()
@@ -114,6 +116,12 @@ fun LessonPlayerScreen(
                         Column {
                             Text(lesson.title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                             Text("Step ${s.stepIndex + 1} of $total · ${step.title}", style = MaterialTheme.typography.bodySmall, color = p.muted, maxLines = 1)
+                        }
+                    },
+                    actions = {
+                        if (!Curriculum.isPracticeSet(lesson.id)) IconButton(onClick = onBookmark) {
+                            Text(if (bookmarked) "★" else "☆", fontSize = 22.sp, color = if (bookmarked) p.star else p.muted,
+                                modifier = Modifier.semantics { contentDescription = if (bookmarked) "Remove bookmark" else "Bookmark this lesson" })
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = p.surface),

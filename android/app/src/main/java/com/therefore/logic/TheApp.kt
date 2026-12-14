@@ -17,6 +17,7 @@ class AppContainer(app: Application) {
     val progress = ProgressRepository(db.attempts(), db.lessons())
     val haptics = Haptics(app)
     val games = com.therefore.logic.data.GameStatsRepository(app)
+    val library = com.therefore.logic.data.LibraryRepository(app)
     val scope = CoroutineScope(SupervisorJob())
 }
 

@@ -1,7 +1,8 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 
 package com.therefore.logic.ui.screens
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
@@ -239,14 +240,7 @@ fun Composer(vm: BoardActions, s: GameState) {
         FeedbackBar(vm, s)
         FormulaInput(vm, s)
         if (rules.size <= 5) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (r in rules) FilterChip(
-                    selected = s.rule == r,
-                    onClick = { vm.selectRule(if (s.rule == r) null else r) },
-                    label = { Text(r.abbr, fontFamily = Mono, fontWeight = FontWeight.SemiBold) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = p.accent, selectedLabelColor = p.onAccent),
-                )
-            }
+            RuleChips(rules, s.rule) { vm.selectRule(it) }
         } else RulePicker(rules, s.rule, vm::selectRule)
         RuleHelp(s)
         Keypad(vm, s)
@@ -332,10 +326,43 @@ private fun FormulaInput(vm: BoardActions, s: GameState) {
     }
 }
 
+/** A few rules as chips: tap to choose, long-press to read the rule card. */
+@Composable
+private fun RuleChips(rules: List<Rule>, selected: Rule?, onSelect: (Rule?) -> Unit) {
+    val p = LocalPalette.current
+    var card by remember { mutableStateOf<Rule?>(null) }
+    card?.let { r -> RuleCardDialog(r, onUse = { onSelect(r); card = null }, onClose = { card = null }) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (r in rules) {
+            val on = selected == r
+            Box(
+                Modifier.clip(RoundedCornerShape(8.dp)).background(if (on) p.accent else p.surface)
+                    .border(1.dp, if (on) p.accent else p.line, RoundedCornerShape(8.dp))
+                    .combinedClickable(onClick = { onSelect(if (on) null else r) }, onLongClick = { card = r }, onLongClickLabel = "Show the rule card")
+                    .semantics { contentDescription = "${r.abbr}, ${r.title}${if (on) ", selected" else ""}. Long-press for the rule card." }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) { Text(r.abbr, fontFamily = Mono, fontWeight = FontWeight.SemiBold, color = if (on) p.onAccent else p.ink) }
+        }
+    }
+}
+
+@Composable
+private fun RuleCardDialog(r: Rule, onUse: () -> Unit, onClose: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onUse) { Text("Use ${r.abbr}") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text("Close") } },
+        text = { com.therefore.logic.ui.components.RuleCard(r) },
+    )
+}
+
 @Composable
 private fun RulePicker(rules: List<Rule>, selected: Rule?, onSelect: (Rule?) -> Unit) {
     val p = LocalPalette.current
     var open by remember { mutableStateOf(false) }
+    // The rule whose card is shown after a long-press.
+    var card by remember { mutableStateOf<Rule?>(null) }
+    card?.let { r -> RuleCardDialog(r, onUse = { onSelect(r); card = null; open = false }, onClose = { card = null }) }
     ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
         OutlinedTextField(
             value = selected?.let { "${it.abbr} · ${it.title}" } ?: "Choose a rule…",
@@ -352,6 +379,10 @@ private fun RulePicker(rules: List<Rule>, selected: Rule?, onSelect: (Rule?) -> 
             modifier = Modifier.menuAnchor().fillMaxWidth().semantics { contentDescription = "Rule picker" },
         )
         ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Text(
+                "Tap to choose · long-press to read the rule", Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.bodySmall, color = p.muted,
+            )
             for ((label, inGroup) in listOf<Pair<String, (Rule) -> Boolean>>(
                 "Quantifier rules" to { it.isQuantifierRule },
                 "Identity rules" to { it.isIdentityRule },
@@ -363,15 +394,18 @@ private fun RulePicker(rules: List<Rule>, selected: Rule?, onSelect: (Rule?) -> 
                 val group = rules.filter(inGroup)
                 if (group.isEmpty()) continue
                 Eyebrow(label, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                for (r in group) DropdownMenuItem(
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(r.abbr, Modifier.width(56.dp), fontFamily = Mono, fontWeight = FontWeight.Bold, color = p.accent)
-                            Text(r.title)
-                        }
-                    },
-                    onClick = { onSelect(r); open = false },
-                )
+                for (r in group) Row(
+                    Modifier.fillMaxWidth().combinedClickable(
+                        onClick = { onSelect(r); open = false },
+                        onLongClick = { card = r },
+                        onLongClickLabel = "Show the rule card",
+                    ).semantics { contentDescription = "${r.abbr}, ${r.title}. Long-press for the rule card." }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(r.abbr, Modifier.width(56.dp), fontFamily = Mono, fontWeight = FontWeight.Bold, color = p.accent)
+                    Text(r.title, style = MaterialTheme.typography.bodyLarge)
+                }
             }
         }
     }
