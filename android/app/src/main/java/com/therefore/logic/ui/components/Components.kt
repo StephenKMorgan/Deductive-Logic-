@@ -95,6 +95,8 @@ fun TipBox(title: String, body: String, warn: Boolean = false) {
 
 @Composable
 fun GradeBadge(grade: String?, modifier: Modifier = Modifier, size: Int = 36) {
+    // No grade yet: show nothing rather than an empty placeholder.
+    if (grade == null) return
     val p = LocalPalette.current
     val (fg, bg) = when (grade) {
         "S" -> p.onAccent to p.star

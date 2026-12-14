@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,9 +96,18 @@ fun HomeScreen(
     onCourse: (String) -> Unit,
     onSettings: () -> Unit,
     onStats: () -> Unit = {},
+    onLesson: (String) -> Unit = {},
 ) {
     val p = LocalPalette.current
     val today = LocalDate.now().toString()
+    // Sections that are folded away; finished sections start folded.
+    val sections = learnSections()
+    var folded by rememberSaveable {
+        mutableStateOf(sections.filter { s -> s.courses.all { c -> c.lessons.all { it.id in progress.lessonsDone } } }.map { it.title }.toSet())
+    }
+    val upNext = (Curriculum.courses + Curriculum.extraCourses).firstNotNullOfOrNull { c ->
+        c.lessons.firstOrNull { it.id !in progress.lessonsDone }?.let { c to it }
+    }
     val day = progress.days[today]
     val predDay = progress.predicateDays[today]
     val solvedToday = listOfNotNull(day, predDay).count { !it.studied }
@@ -130,32 +140,61 @@ fun HomeScreen(
                     }
                     Text(if (solvedToday == 2) "View →" else "Start →", color = p.accent, fontWeight = FontWeight.SemiBold)
                 }
-                SectionTitle("Courses")
-                Text(
-                    "Each course adds new rules. Puzzles get longer as you solve more: the dots show your level.",
-                    style = MaterialTheme.typography.bodyMedium, color = p.muted,
-                )
+                upNext?.let { (c, lesson) ->
+                    CardRow({ onLesson(lesson.id) }) {
+                        Column(Modifier.weight(1f)) {
+                            Eyebrow("Up next · ${c.title}")
+                            Text(lesson.title, style = MaterialTheme.typography.titleMedium)
+                            Text(lesson.summary, style = MaterialTheme.typography.bodySmall, color = p.muted)
+                        }
+                        Text("Start →", color = p.accent, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                val all = Curriculum.courses + Curriculum.extraCourses
+                val total = all.sumOf { it.lessons.size }
+                val done = all.sumOf { c -> c.lessons.count { it.id in progress.lessonsDone } }
+                Text("$done of $total lessons finished. Tap a heading to fold its section away.", style = MaterialTheme.typography.bodySmall, color = p.muted)
             }
         }
-        itemsIndexed(Curriculum.courses) { i, c ->
-            if (c.advanced && !Curriculum.courses[i - 1].advanced) {
-                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp)) {
-                    SectionTitle("Advanced")
-                    Text("Proofs with assumptions: suppose something, see where it leads, then close the subproof.", style = MaterialTheme.typography.bodyMedium, color = p.muted)
+        for (section in sections) {
+            item(key = "section-" + section.title) {
+                val total = section.courses.sumOf { it.lessons.size }
+                val done = section.courses.sumOf { c -> c.lessons.count { it.id in progress.lessonsDone } }
+                val open = section.title !in folded
+                Column(
+                    Modifier.fillMaxWidth().clickable { folded = if (open) folded + section.title else folded - section.title }
+                        .semantics { contentDescription = "${section.title}, $done of $total lessons, ${if (open) "open" else "folded"}" }
+                        .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { SectionTitle(section.title) }
+                        Text("$done/$total", style = MaterialTheme.typography.bodySmall, color = if (done == total) p.good else p.muted, fontWeight = FontWeight.SemiBold)
+                        Text(if (open) "  ▾" else "  ▸", color = p.muted)
+                    }
+                    if (open) Text(section.about, style = MaterialTheme.typography.bodyMedium, color = p.muted)
                 }
             }
-            CourseRow(i + 1, c, progress, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { onCourse(c.id) }
-        }
-        itemsIndexed(Curriculum.extraCourses) { i, c ->
-            if (i == 0 || Curriculum.extraCourses[i - 1].section != c.section) {
-                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp)) {
-                    SectionTitle(c.section ?: "")
-                    SECTION_ABOUT[c.section]?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = p.muted) }
-                }
+            if (section.title !in folded) items(section.courses, key = { "course-" + it.id }) { c ->
+                CourseRow(section.start + section.courses.indexOf(c), c, progress, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { onCourse(c.id) }
             }
-            CourseRow(Curriculum.courses.size + i + 1, c, progress, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { onCourse(c.id) }
         }
     }
+}
+
+/** A heading on the Learn tab with its courses; [start] is the first course's number. */
+private class LearnSection(val title: String, val about: String, val courses: List<Course>, val start: Int)
+
+private fun learnSections(): List<LearnSection> {
+    val out = ArrayList<LearnSection>()
+    val basics = Curriculum.courses.filter { !it.advanced }
+    out += LearnSection("Courses", "Each course adds new rules. Puzzles get longer as you solve more: the dots show your level.", basics, 1)
+    out += LearnSection("Advanced", "Proofs with assumptions: suppose something, see where it leads, then close the subproof.", Curriculum.courses.filter { it.advanced }, basics.size + 1)
+    var n = Curriculum.courses.size + 1
+    for ((title, cs) in Curriculum.extraCourses.groupBy { it.section ?: "" }) {
+        out += LearnSection(title, SECTION_ABOUT[title] ?: "", cs, n)
+        n += cs.size
+    }
+    return out
 }
 
 private val SECTION_ABOUT = mapOf(
@@ -186,9 +225,8 @@ private fun CourseRow(n: Int, c: Course, progress: Progress, modifier: Modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(34.dp).clip(CircleShape).border(1.5.dp, p.line, CircleShape), contentAlignment = Alignment.Center) {
-            Text("$n", fontFamily = Mono, fontWeight = FontWeight.SemiBold, color = p.muted)
-        }
+        val lessonsDone = c.lessons.count { it.id in progress.lessonsDone }
+        LessonRing(n, lessonsDone, c.lessons.size)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(c.title, style = MaterialTheme.typography.titleMedium)
             Text(c.blurb, style = MaterialTheme.typography.bodyMedium, color = p.muted)
@@ -201,6 +239,30 @@ private fun CourseRow(n: Int, c: Course, progress: Progress, modifier: Modifier,
             }
         }
         GradeBadge(stats.best)
+    }
+}
+
+/** The course number inside a ring that fills as lessons are finished; green when they all are. */
+@Composable
+private fun LessonRing(n: Int, done: Int, total: Int) {
+    val p = LocalPalette.current
+    val complete = total > 0 && done == total
+    Box(
+        Modifier.size(38.dp).semantics { contentDescription = "Course $n, $done of $total lessons finished" },
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.size(38.dp)) {
+            val w = 3.dp.toPx()
+            val inset = w / 2
+            val arcSize = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
+            val tl = androidx.compose.ui.geometry.Offset(inset, inset)
+            drawArc(p.line, 0f, 360f, false, tl, arcSize, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+            if (done > 0) drawArc(
+                if (complete) p.good else p.accent, -90f, 360f * done / total, false, tl, arcSize,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+            )
+        }
+        Text("$n", fontFamily = Mono, fontWeight = FontWeight.SemiBold, color = if (complete) p.good else p.muted)
     }
 }
 

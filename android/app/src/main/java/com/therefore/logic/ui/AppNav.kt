@@ -126,6 +126,7 @@ fun ThereforeApp(vm: GameViewModel, settings: Settings, openDaily: Boolean) {
                     onCourse = { nav.navigate(Routes.course(it)) },
                     onSettings = { nav.navigate(Routes.SETTINGS) },
                     onStats = { nav.navigate(Routes.STATS) },
+                    onLesson = { nav.navigate(Routes.lesson(it)) },
                 )
             }
             composable(Routes.DAILY) {
