@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -71,7 +73,9 @@ private object Routes {
 }
 
 private val TABS = listOf(
-    Triple(Routes.HOME, "Home", "◷"), Triple(Routes.LEARN, "Learn", "∴"), Triple(Routes.GAMES, "Games", "◆"),
+    Triple(Routes.HOME, "Home", com.therefore.logic.ui.components.TabIcons.Home),
+    Triple(Routes.LEARN, "Learn", com.therefore.logic.ui.components.TabIcons.Learn),
+    Triple(Routes.GAMES, "Games", com.therefore.logic.ui.components.TabIcons.Games),
 )
 
 @Composable
@@ -85,8 +89,9 @@ fun ThereforeApp(vm: GameViewModel, settings: Settings, openDaily: Boolean) {
     val library by container.library.library.collectAsStateWithLifecycle(com.therefore.logic.data.Library())
     val attempts by container.progress.attempts.collectAsStateWithLifecycle(emptyList())
     // The three propositional rules you've picked most often on rejected lines.
-    val tricky = remember(attempts) {
-        com.therefore.logic.data.Stats.compute(attempts, progress, java.time.LocalDate.now()).trickyRules
+    val learning = remember(attempts, progress) { com.therefore.logic.data.Stats.compute(attempts, progress, java.time.LocalDate.now()) }
+    val tricky = remember(learning) {
+        learning.trickyRules
             .mapNotNull { (abbr, _) -> com.therefore.logic.engine.Rule.entries.firstOrNull { it.abbr == abbr } }
             .filter(Curriculum::reviewable).take(3)
     }
@@ -115,8 +120,8 @@ fun ThereforeApp(vm: GameViewModel, settings: Settings, openDaily: Boolean) {
                 for ((r, label, icon) in TABS) NavigationBarItem(
                     selected = route == r,
                     onClick = { nav.navigate(r) { popUpTo(Routes.HOME) { saveState = true }; launchSingleTop = true; restoreState = true } },
-                    icon = { Text(icon, fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
-                    label = { Text(label) },
+                    icon = { androidx.compose.material3.Icon(icon, contentDescription = null, modifier = Modifier.size(28.dp)) },
+                    label = { Text(label, fontWeight = FontWeight.SemiBold, fontSize = 13.sp) },
                     colors = NavigationBarItemDefaults.colors(indicatorColor = p.accentSoft, selectedTextColor = p.accent, selectedIconColor = p.accent),
                 )
             }
@@ -129,7 +134,7 @@ fun ThereforeApp(vm: GameViewModel, settings: Settings, openDaily: Boolean) {
         NavHost(nav, startDestination = Routes.HOME, Modifier.padding(pad)) {
             composable(Routes.HOME) {
                 HomeScreen(
-                    progress, game, library, tricky,
+                    progress, game, library, learning, tricky,
                     dailyInProgress = { id -> vm.hasGame(id, Mode.DAILY) },
                     onResume = { nav.navigate(if (game?.done == true) Routes.RESULT else Routes.PLAY) },
                     onDaily = { id -> play(id, Mode.DAILY) },
@@ -137,6 +142,8 @@ fun ThereforeApp(vm: GameViewModel, settings: Settings, openDaily: Boolean) {
                     onLesson = { nav.navigate(Routes.lesson(it)) },
                     onReview = { rules -> play(Curriculum.reviewId(rules), Mode.FREE, 3, fresh = true) },
                     onReplay = { saved -> vm.replay(saved); nav.navigate(Routes.PLAY) { launchSingleTop = true } },
+                    onFreePlay = { nav.navigate(GameId.FREE.route) },
+                    onOneLine = { nav.navigate(GameId.ONE_LINE.route) },
                     onSettings = { nav.navigate(Routes.SETTINGS) },
                     onStats = { nav.navigate(Routes.STATS) },
                 )

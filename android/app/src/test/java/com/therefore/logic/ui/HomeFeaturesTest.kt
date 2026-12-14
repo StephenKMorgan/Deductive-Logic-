@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
@@ -80,7 +81,10 @@ class HomeFeaturesTest {
 
     @Test fun bookmarksSavedProofsReviewAndRuleCards() {
         waitFor("Today's proofs")
-        waitFor("Tap ☆ on a lesson")
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Tap ☆ on a lesson", substring = true))
+        shot("H0-home-bottom")
+        rule.onNode(hasScrollAction()).performScrollToIndex(0)
+        shot("H0-home-top")
         // Bookmark a lesson from the lesson player.
         tap("Learn"); waitFor("Propositional Logic")
         tap("If–Then Basics")
@@ -125,7 +129,7 @@ class HomeFeaturesTest {
         waitFor("Lessons")
         tapDesc("Back to courses")
         tap("Home")
-        waitFor("Practice that needs Com, Impl")
+        waitFor("Com · Impl")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Modus Ponens"))
         shot("H2-home-saved")
 
@@ -137,8 +141,8 @@ class HomeFeaturesTest {
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
 
         // Review My Mistakes starts a puzzle that needs Com or Impl.
-        waitFor("Practice that needs Com, Impl")
-        tap("Practice that needs Com, Impl")
+        rule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Review: Com · Impl"))
+        tapDesc("Review: Com · Impl")
         rule.waitUntil(8000) { game.state.value?.courseId?.startsWith("review-") == true }
         val used = game.state.value!!.puzzle.solution.map { it.rule }
         assertTrue(used.toString(), used.any { it == com.therefore.logic.engine.Rule.Com || it == com.therefore.logic.engine.Rule.Impl })
