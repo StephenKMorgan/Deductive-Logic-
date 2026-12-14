@@ -73,11 +73,9 @@ fun CourseScreen(courseId: String, progress: Progress, resumeLabel: String?, onB
     val p = LocalPalette.current
     val c = Curriculum.byId(courseId)
     val stats = progress.course(courseId)
-    val n = when (c.track) {
-        com.therefore.logic.content.Track.PREDICATE -> Curriculum.predicateCourses.indexOf(c) + 1
-        com.therefore.logic.content.Track.EXTRA -> Curriculum.courses.size + Curriculum.extraCourses.indexOf(c) + 1
-        else -> Curriculum.courses.indexOf(c) + 1
-    }
+    // Named the way the Learn tab lists it: the class code, then the course's place in that class.
+    val k = Curriculum.classOf(c)
+    val heading = if (k != null) "${k.code} · Course ${k.courses.indexOf(c) + 1}" else "Course"
     // Free play dialog: which lesson (null = whole course).
     var freePlayFor by rememberSaveable { mutableStateOf<String?>(null) }
     var freePlayOpen by rememberSaveable { mutableStateOf(false) }
@@ -88,14 +86,7 @@ fun CourseScreen(courseId: String, progress: Progress, resumeLabel: String?, onB
             TopAppBar(
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to courses") } },
                 title = {
-                    Text(
-                        when {
-                            c.track == com.therefore.logic.content.Track.PREDICATE -> "Predicate course $n"
-                            c.track == com.therefore.logic.content.Track.EXTRA -> "Course $n"
-                            c.advanced -> "Advanced course $n"
-                            else -> "Course $n"
-                        },
-                    )
+                    Text(heading)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = p.surface),
             )

@@ -220,12 +220,17 @@ private fun LessonRing(n: Int, done: Int, total: Int) {
 }
 
 @Composable
-fun DailyScreen(progress: Progress, inProgress: (String, LocalDate) -> Boolean, onStart: (String, LocalDate) -> Unit) {
+fun DailyScreen(progress: Progress, inProgress: (String, LocalDate) -> Boolean, onBack: () -> Unit = {}, onStart: (String, LocalDate) -> Unit) {
     val p = LocalPalette.current
     val today = LocalDate.now()
     var month by remember { mutableStateOf(java.time.YearMonth.from(today)) }
     var selected by remember { mutableStateOf(today) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item {
+            IconButton(onClick = onBack, modifier = Modifier.padding(start = 4.dp, top = 4.dp)) {
+                Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, "Back to Home")
+            }
+        }
         item { BrandHeader("◷", "Daily Proofs", "${progress.streak} day streak" + if (progress.bestStreak > progress.streak) " · best ${progress.bestStreak}" else "") }
         item {
             Panel(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {

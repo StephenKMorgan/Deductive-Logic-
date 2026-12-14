@@ -94,7 +94,11 @@ fun LessonPlayerScreen(
     var picking by rememberSaveable { mutableStateOf(false) }
 
     if (s.finished) {
-        val next = course.lessons.getOrNull(course.lessons.indexOf(lesson) + 1)
+        // The next lesson in this course, or else the first unfinished one in the courses that follow.
+        val next = if (Curriculum.isPracticeSet(lesson.id)) null else course.lessons.getOrNull(course.lessons.indexOf(lesson) + 1) ?: run {
+            val order = Curriculum.classes.flatMap { it.courses }
+            order.drop(order.indexOf(course) + 1).firstNotNullOfOrNull { c -> c.lessons.firstOrNull { it.id !in progress.lessonsDone } }
+        }
         LessonComplete(
             lesson.title, next?.title, onClose, onNext = { next?.let { onNextLesson(it.id) } },
             onFreePlay = { if (course.practisesProofs) picking = true else onPracticeSet() }, onRestart = vm::restart,

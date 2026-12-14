@@ -101,7 +101,8 @@ fun ThereforeApp(vm: GameViewModel, settings: Settings, openDaily: Boolean) {
     val route = backStack?.destination?.route
     val p = LocalPalette.current
 
-    LaunchedEffect(openDaily) { if (openDaily) nav.navigate(Routes.DAILY) { launchSingleTop = true } }
+    // The daily reminder opens Home, where today's two proofs are.
+    LaunchedEffect(openDaily) { if (openDaily) nav.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true }; launchSingleTop = true } }
 
     /** Resumes a matching puzzle in progress, or generates a new one, then opens the board. */
     fun play(courseId: String, mode: Mode, level: Int? = null, lessonId: String? = null, fresh: Boolean = false, date: java.time.LocalDate = java.time.LocalDate.now()) = scope.launch {
@@ -157,7 +158,7 @@ fun ThereforeApp(vm: GameViewModel, settings: Settings, openDaily: Boolean) {
                 )
             }
             composable(Routes.DAILY) {
-                DailyScreen(progress, inProgress = { id, date -> vm.hasGame(id, Mode.DAILY, date = date) }) { id, date -> play(id, Mode.DAILY, date = date) }
+                DailyScreen(progress, inProgress = { id, date -> vm.hasGame(id, Mode.DAILY, date = date) }, onBack = { nav.popBackStack() }) { id, date -> play(id, Mode.DAILY, date = date) }
             }
             composable(Routes.RULES) { RulesScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.STATS) {
