@@ -174,6 +174,7 @@ fun SettingsScreen(
     onTextSize: (com.therefore.logic.data.TextSize) -> Unit,
     onStats: () -> Unit,
     onRules: () -> Unit = {},
+    onExport: () -> Unit = {},
     onHaptics: (Boolean) -> Unit,
     onReminder: (Boolean, Int) -> Unit,
     onReset: () -> Unit,
@@ -290,6 +291,15 @@ fun SettingsScreen(
             item { SectionTitle("Your progress") }
             item { androidx.compose.material3.Button(onClick = onStats, Modifier.fillMaxWidth()) { Text("See your stats and charts") } }
             item { androidx.compose.material3.OutlinedButton(onClick = onRules, Modifier.fillMaxWidth()) { Text("Rules reference") } }
+            item {
+                androidx.compose.material3.OutlinedButton(onClick = onExport, Modifier.fillMaxWidth()) { Text("Export my progress") }
+            }
+            item {
+                Text(
+                    "Saves your puzzles, grades, mistakes and lessons as a file you can share, for example with Claude, to get lessons tailored to you.",
+                    style = MaterialTheme.typography.bodySmall, color = LocalPalette.current.muted,
+                )
+            }
             item {
                 Panel {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

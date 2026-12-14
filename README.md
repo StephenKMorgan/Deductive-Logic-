@@ -78,7 +78,7 @@ the workflow is on the default branch. The version must be higher than the last 
 
 ## Layout (3.4)
 
-Three tabs: **Home** (today's two daily proofs, streak with a week strip that opens the month calendar, resume, Up next, Review My Mistakes, and saved lessons and proofs), **Learn** (every course grouped into classes, Logic 101 to Logic 401, each a big foldable card with a progress bar; course numbers sit in rings that fill as lessons are finished; the rules reference is one tap away), and **Games**. Long-press any rule in a puzzle to read its card. Review My Mistakes builds puzzles that need the three propositional rules you've picked most often on rejected lines. Bookmarks and folded classes are stored with DataStore.
+Three tabs: **Home** (today's two daily proofs, streak with a week strip that opens the month calendar, resume, Up next, Review My Mistakes, and saved lessons and proofs), **Learn** (every course grouped into classes, Logic 101 to Logic 401, each a big foldable card with a progress bar; course numbers sit in rings that fill as lessons are finished; the rules reference is one tap away), and **Games**. Long-press any rule in a puzzle to read its card. Review My Mistakes builds puzzles that need the three propositional rules you've picked most often on rejected lines. Bookmarks and folded classes are stored with DataStore. Search on the Learn tab finds courses and lessons by title, summary or rule. Streak freezes: every 7 days in a row earns one (hold up to 2), and a missed day uses one so the streak carries on; frozen days show ❄ on the calendar. Settings → Export my progress shares a JSON file of puzzles, grades, mistakes and lessons.
 
 ## Files
 

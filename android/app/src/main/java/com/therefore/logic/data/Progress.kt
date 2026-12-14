@@ -27,6 +27,10 @@ data class Progress(
     val totalSolved: Int = 0,
     val perfect: Int = 0,
     val lessonsDone: Set<String> = emptySet(),
+    /** Streak freezes saved up (one per 7 days in a row, up to 2). */
+    val freezes: Int = 0,
+    /** Missed days a freeze covered, so the streak carried on. */
+    val frozenDays: Set<String> = emptySet(),
 ) {
     fun course(id: String) = courses[id] ?: CourseStats()
 }
@@ -54,6 +58,34 @@ class ProgressRepository(private val dao: AttemptDao, private val lessons: Lesso
         fun finishedOn(a: Attempt): String =
             java.time.Instant.ofEpochMilli(a.finishedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
 
+        data class StreakState(val streak: Int, val best: Int, val freezes: Int, val frozen: Set<String>)
+
+        /**
+         * Walks every day from the first solve to today. A solved day adds to the streak, and every 7th day in a row
+         * earns a freeze (up to 2 held). A missed day uses a freeze if there is one, and the streak carries on;
+         * otherwise the streak ends. Today doesn't count as missed until it's over.
+         */
+        fun streakWithFreezes(solved: Set<LocalDate>, today: LocalDate): StreakState {
+            if (solved.isEmpty()) return StreakState(0, 0, 0, emptySet())
+            var d = solved.min()
+            var streak = 0; var best = 0; var freezes = 0
+            val frozen = HashSet<String>()
+            while (!d.isAfter(today)) {
+                when {
+                    d in solved -> {
+                        streak++
+                        best = maxOf(best, streak)
+                        if (streak % 7 == 0) freezes = minOf(2, freezes + 1)
+                    }
+                    d == today -> {}
+                    streak > 0 && freezes > 0 -> { freezes--; frozen += d.toString() }
+                    else -> { streak = 0; freezes = 0 }
+                }
+                d = d.plusDays(1)
+            }
+            return StreakState(streak, best, freezes, frozen)
+        }
+
         fun compute(attempts: List<Attempt>, today: LocalDate): Progress {
             val courses = HashMap<String, CourseStats>()
             val days = HashMap<String, DayResult>()
@@ -74,27 +106,19 @@ class ProgressRepository(private val dao: AttemptDao, private val lessons: Lesso
                     courses[a.courseId] = CourseStats(prev.solved + 1, Grades.better(a.grade, prev.best))
                 }
             }
-            // A day counts toward the streak if either daily proof was solved.
             // A day counts toward the streak if either daily proof was solved on that day.
-            fun solvedOn(d: LocalDate) = listOf(days, predicateDays).any { m -> m[d.toString()]?.let { !it.studied && it.onTime } == true }
-            var day = if (solvedOn(today)) today else today.minusDays(1)
-            var streak = 0
-            while (solvedOn(day)) { streak++; day = day.minusDays(1) }
-            var best = 0
-            var run = 0
-            var prev: LocalDate? = null
             val solvedDays = (days.filterValues { !it.studied && it.onTime }.keys + predicateDays.filterValues { !it.studied && it.onTime }.keys).toSet()
-            for (d in solvedDays.map(LocalDate::parse).sorted()) {
-                run = if (prev != null && prev.plusDays(1) == d) run + 1 else 1
-                best = maxOf(best, run)
-                prev = d
-            }
+            val s = streakWithFreezes(solvedDays.map(LocalDate::parse).toSet(), today)
+            val streak = s.streak
+            val best = s.best
             return Progress(
                 courses = courses,
                 days = days,
                 predicateDays = predicateDays,
                 streak = streak,
                 bestStreak = best,
+                freezes = s.freezes,
+                frozenDays = s.frozen,
                 totalSolved = attempts.count { !it.revealed },
                 perfect = attempts.count { !it.revealed && it.mistakes == 0 && it.hints == 0 },
             )

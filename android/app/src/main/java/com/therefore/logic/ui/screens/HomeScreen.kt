@@ -183,7 +183,8 @@ private fun StreakHero(progress: Progress, today: LocalDate, solvedToday: Int, o
             Column(Modifier.padding(start = 10.dp, bottom = 10.dp).weight(1f)) {
                 Text("day streak", style = MaterialTheme.typography.titleMedium, color = on)
                 Text(
-                    if (progress.bestStreak > progress.streak) "Best ${progress.bestStreak}" else if (progress.streak > 0) "Your best yet" else "Solve today's proof to start one",
+                    (if (progress.bestStreak > progress.streak) "Best ${progress.bestStreak}" else if (progress.streak > 0) "Your best yet" else "Solve today's proof to start one") +
+                        if (progress.freezes > 0) "  ·  ❄ ${progress.freezes} freeze${if (progress.freezes == 1) "" else "s"} saved" else "",
                     style = MaterialTheme.typography.bodySmall, color = on.copy(alpha = 0.8f),
                 )
             }
@@ -194,13 +195,17 @@ private fun StreakHero(progress: Progress, today: LocalDate, solvedToday: Int, o
                 val d = sunday.plusDays(i.toLong())
                 val results = listOfNotNull(progress.days[d.toString()], progress.predicateDays[d.toString()]).filter { !it.studied }
                 val onTime = results.any { it.onTime }
+                val frozen = d.toString() in progress.frozenDays
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(d.dayOfWeek.name.take(1), style = MaterialTheme.typography.labelSmall, color = on.copy(alpha = if (d == today) 1f else 0.75f), fontWeight = if (d == today) FontWeight.Bold else FontWeight.Normal)
                     Box(
                         Modifier.size(24.dp).clip(CircleShape).background(if (onTime) on else Color.Transparent)
                             .border(2.dp, if (results.isNotEmpty() || d == today) on else on.copy(alpha = 0.35f), CircleShape),
                         contentAlignment = Alignment.Center,
-                    ) { if (onTime) Text("✓", color = p.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                    ) {
+                        if (onTime) Text("✓", color = p.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        else if (frozen) Text("❄", color = on, fontSize = 12.sp)
+                    }
                 }
             }
         }

@@ -31,6 +31,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -95,9 +97,11 @@ fun LearnScreen(
     onFold: (Set<String>) -> Unit,
     onCourse: (String) -> Unit,
     onRules: () -> Unit,
+    onLesson: (String) -> Unit = {},
 ) {
     val p = LocalPalette.current
     val classes = Curriculum.classes
+    var query by rememberSaveable { mutableStateOf("") }
     fun complete(c: Curriculum.LogicClass) = c.courses.all { k -> k.lessons.all { it.id in progress.lessonsDone } }
     // Until the learner folds something, finished classes start folded.
     val shut = folded ?: classes.filter(::complete).map { it.code }.toSet()
@@ -110,6 +114,39 @@ fun LearnScreen(
                 androidx.compose.material3.TextButton(onClick = onRules) { Text("Rules") }
             }
         }
+        item {
+            androidx.compose.material3.OutlinedTextField(
+                value = query, onValueChange = { query = it }, singleLine = true,
+                placeholder = { Text("Search lessons, courses and rules") },
+                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Default.Search, null) },
+                trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(androidx.compose.material.icons.Icons.Default.Close, "Clear search") } },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).semantics { contentDescription = "Search lessons" },
+                shape = CardShape,
+            )
+        }
+        if (query.isNotBlank()) {
+            val hits = searchLearn(query)
+            if (hits.isEmpty()) item {
+                Text("Nothing matches \"$query\". Try a rule (MP, De Morgan), a topic (paradox, time) or a course name.",
+                    Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = p.muted)
+            }
+            items(hits, key = { "hit-" + it.id }) { h ->
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(CardShape).background(p.surface).border(1.dp, p.line, CardShape)
+                        .clickable { if (h.lesson) onLesson(h.id) else onCourse(h.id) }.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val done = h.lesson && h.id in progress.lessonsDone
+                    Text(if (h.lesson) (if (done) "✓" else "•") else "▤", color = if (done) p.good else p.accent, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(h.title, style = MaterialTheme.typography.titleSmall)
+                        Text(h.where, style = MaterialTheme.typography.bodySmall, color = p.muted)
+                    }
+                    Text(if (h.lesson) "Lesson" else "Course", style = MaterialTheme.typography.labelSmall, color = p.muted)
+                }
+            }
+            return@LazyColumn
+        }
         for (k in classes) {
             val open = k.code !in shut
             item(key = "class-" + k.code) {
@@ -120,6 +157,25 @@ fun LearnScreen(
             }
         }
     }
+}
+
+/** A search result: a lesson or a course, and where it lives. */
+private data class LearnHit(val id: String, val title: String, val where: String, val lesson: Boolean)
+
+/** Finds courses and lessons whose text (titles, summaries, rule names and abbreviations) contains every word typed. */
+private fun searchLearn(query: String): List<LearnHit> {
+    val words = query.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
+    fun matches(text: String) = text.lowercase().let { t -> words.all { it in t } }
+    val out = ArrayList<LearnHit>()
+    for (k in Curriculum.classes) for (c in k.courses) {
+        val courseText = "${c.title} ${c.blurb} ${c.short} ${k.code} ${k.title}"
+        if (matches(courseText)) out += LearnHit(c.id, c.title, "${k.code} · ${k.title}", false)
+        for (l in c.lessons) {
+            val text = "${l.title} ${l.summary} ${l.rules.joinToString(" ") { it.abbr + " " + it.title }} ${c.title} ${c.short}"
+            if (matches(text)) out += LearnHit(l.id, l.title, "${c.title} · ${k.code}", true)
+        }
+    }
+    return out.take(40)
 }
 
 /** A class's big header card: code, title, progress bar, and a fold chevron. The whole card is the tap target. */
@@ -308,6 +364,10 @@ private fun MonthCalendar(
             Box(Modifier.size(14.dp).border(2.dp, p.accent, CircleShape))
             Text("solved on the day (streak)", style = MaterialTheme.typography.labelSmall, color = p.muted)
         }
+        Text(
+            "❄ a streak freeze covered that day. You earn one for every 7 days in a row and can hold 2.",
+            style = MaterialTheme.typography.labelSmall, color = p.muted,
+        )
     }
 }
 
@@ -325,17 +385,18 @@ private fun DayCell(d: LocalDate, today: LocalDate, selected: LocalDate, progres
     val future = d.isAfter(today)
     val results = listOf(progress.days[d.toString()], progress.predicateDays[d.toString()])
     val streakDay = results.any { it != null && !it.studied && it.onTime }
+    val frozen = d.toString() in progress.frozenDays
     val isSel = d == selected
     Column(
         Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
             .background(if (isSel) p.accentSoft else Color.Transparent)
-            .border(if (streakDay) 2.dp else 0.dp, if (streakDay) p.accent else Color.Transparent, RoundedCornerShape(10.dp))
+            .border(if (streakDay || frozen) 2.dp else 0.dp, if (streakDay) p.accent else if (frozen) p.accent.copy(alpha = 0.45f) else Color.Transparent, RoundedCornerShape(10.dp))
             .clickable(enabled = !future) { onPick(d) }
             .semantics {
                 contentDescription = "$d" + results.mapIndexed { i, r ->
                     val name = if (i == 0) "daily proof" else "predicate proof"
                     when { r == null -> ""; r.studied -> ", $name studied"; else -> ", $name grade ${r.grade}" }
-                }.joinToString("") + if (streakDay) ", solved on the day" else ""
+                }.joinToString("") + (if (streakDay) ", solved on the day" else "") + if (frozen) ", covered by a streak freeze" else ""
             },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
@@ -343,7 +404,8 @@ private fun DayCell(d: LocalDate, today: LocalDate, selected: LocalDate, progres
             "${d.dayOfMonth}", fontWeight = if (d == today) FontWeight.Bold else FontWeight.Normal,
             color = when { future -> p.line; d == today -> p.accent; else -> p.ink },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (frozen) Text("❄", fontSize = 10.sp, color = p.accent)
+        else Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             results.forEach { r ->
                 val color = when {
                     r == null -> p.line.copy(alpha = if (future) 0f else 0.6f)

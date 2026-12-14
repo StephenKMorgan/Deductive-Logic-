@@ -54,6 +54,7 @@ import com.therefore.logic.ui.theme.LocalPalette
 import com.therefore.logic.ui.theme.Mono
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 private object Routes {
@@ -155,6 +156,7 @@ fun ThereforeApp(vm: GameViewModel, settings: Settings, openDaily: Boolean) {
                     onFold = { codes -> container.scope.launch { container.library.setFolded(codes) } },
                     onCourse = { nav.navigate(Routes.course(it)) },
                     onRules = { nav.navigate(Routes.RULES) },
+                    onLesson = { nav.navigate(Routes.lesson(it)) },
                 )
             }
             composable(Routes.DAILY) {
@@ -248,6 +250,18 @@ fun ThereforeApp(vm: GameViewModel, settings: Settings, openDaily: Boolean) {
                     onTextSize = { v -> container.scope.launch { container.settings.setTextSize(v) } },
                     onStats = { nav.navigate(Routes.STATS) },
                     onRules = { nav.navigate(Routes.RULES) },
+                    onExport = {
+                        scope.launch {
+                            val gameStats = container.games.stats.first()
+                            val json = withContext(Dispatchers.Default) {
+                                com.therefore.logic.data.Export.build(attempts, progress, library, gameStats, java.time.LocalDate.now())
+                            }
+                            com.therefore.logic.data.Export.share(
+                                context, json,
+                                "My Therefore progress: ${progress.totalSolved} proofs solved, ${progress.lessonsDone.size} lessons finished, ${progress.streak} day streak.",
+                            )
+                        }
+                    },
                     onHaptics = { v -> container.scope.launch { container.settings.setHaptics(v) } },
                     onReminder = { on, at ->
                         container.scope.launch { container.settings.setReminder(on, at) }
