@@ -1370,11 +1370,14 @@ object Curriculum {
     const val SECTION_LIFE = "Logic in real life"
 
     /** The extra courses in Learn-tab order; each section's courses sit together under one heading. */
+    /** Courses that belong to a class but not to the older section lists. */
+    private val reasoningCourses get() = listOf(fallacyCourse, wordsCourse, evidenceCourse, arguingCourse)
+
     val extraCourses: List<Course> get() {
         val newLogic = newLogicCourses
         return listOf(strategyCourse) + computingCourses + gatesCourse + newLogic.filter { it.section == SECTION_TREES } + syllogismCourse +
             newLogic.filter { it.section == SECTION_NEW } + manyValuedCourse + knowledgeCourse +
-            laterCourses.filter { it.section == SECTION_META } + paradoxCourse + laterCourses.filter { it.section != SECTION_META }
+            laterCourses.filter { it.section == SECTION_META } + paradoxCourse + laterCourses.filter { it.section != SECTION_META } + reasoningCourses
     }
 
     private val computingCourses = listOf(
@@ -1430,7 +1433,7 @@ object Curriculum {
     val classes: List<LogicClass> get() = listOf(
         LogicClass("Logic 101", "Propositional Logic", "The 18 rules, one course at a time, then strategy for harder proofs.", courses.filter { !it.advanced } + strategyCourse),
         LogicClass("Logic 102", "Proof Methods", "Assumptions, truth trees and Venn diagrams: other ways to prove and test.", courses.filter { it.advanced } + newLogicCourses.filter { it.id == "trees" } + syllogismCourse),
-        LogicClass("Logic 110", "Reasoning in Real Life", "Hidden premises, fallacies, and what makes an argument good.", listOf(everydayCourse)),
+        LogicClass("Logic 110", "Reasoning in Real Life", "Fallacies, everyday language, evidence and chance, and how to argue well.", listOf(everydayCourse, fallacyCourse, wordsCourse, evidenceCourse, arguingCourse)),
         LogicClass("Logic 201", "Predicate Logic", "All, some, relations and identity: looking inside statements.", predicateCourses),
         LogicClass("Logic 301", "Beyond Classical Logic", "Possibility, time, knowledge, constructive proof and extra truth values.", newLogicCourses.filter { it.section == SECTION_NEW } + manyValuedCourse + knowledgeCourse),
         LogicClass("Logic 310", "Logic and Computers", "SAT solvers, circuits, and proofs a computer can check.", computingCourses + gatesCourse + leanCourse),
@@ -1465,6 +1468,7 @@ object Curriculum {
         DAILY_ID -> daily
         DAILY_PRED_ID -> dailyPredicate
         FREE_PLAY_ID -> freePlay
+        REAL_LIFE_MIX_ID -> realLifeMixCourse
         ONE_LINE_ID -> oneLine
         else -> allCourses.first { it.id == id }
     }
@@ -1480,7 +1484,9 @@ object Curriculum {
             val courseId = id.removePrefix("gen-").substringBeforeLast('-')
             val seed = id.substringAfterLast('-').toLong()
             val c = byId(courseId)
-            return c to LessonDef(id, "Practice set", "Freshly generated exercises.", emptyList(), c.drills!!(kotlin.random.Random(seed)))
+            // A game round (a course with no lessons of its own) keeps the game's name.
+            val title = if (c.lessons.isEmpty()) c.title else "Practice set"
+            return c to LessonDef(id, title, "Freshly generated exercises.", emptyList(), c.drills!!(kotlin.random.Random(seed)))
         }
         return allCourses.firstNotNullOf { c -> c.lessons.firstOrNull { it.id == id }?.let { c to it } }
     }

@@ -166,7 +166,9 @@ fun ThereforeApp(vm: GameViewModel, settings: Settings, openDaily: Boolean) {
             composable(Routes.STATS) {
                 StatsScreen(com.therefore.logic.data.Stats.compute(attempts, progress, java.time.LocalDate.now()), progress) { nav.popBackStack() }
             }
-            composable(Routes.GAMES) { GamesScreen(gamesVm) { nav.navigate(it.route) } }
+            composable(Routes.GAMES) {
+                GamesScreen(gamesVm, onPracticeSet = { id -> nav.navigate(Routes.lesson(Curriculum.practiceSetId(id, System.nanoTime() and 0xFFFFFFFFFFL))) }) { nav.navigate(it.route) }
+            }
             composable(GameId.ISLAND.route) { IslandScreen(gamesVm) { nav.popBackStack() } }
             composable(GameId.QUIZ.route) { QuizScreen(gamesVm) { nav.popBackStack() } }
             composable(GameId.BOARD.route) { BoardScreen(gamesVm) { nav.popBackStack() } }

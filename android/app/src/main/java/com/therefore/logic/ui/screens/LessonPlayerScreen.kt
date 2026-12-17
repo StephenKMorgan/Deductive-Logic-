@@ -103,6 +103,7 @@ fun LessonPlayerScreen(
             lesson.title, next?.title, onClose, onNext = { next?.let { onNextLesson(it.id) } },
             onFreePlay = { if (course.practisesProofs) picking = true else onPracticeSet() }, onRestart = vm::restart,
             freePlayLabel = if (course.practisesProofs) "Free play this lesson" else "New practice set",
+            score = lesson.steps.count { it is LessonStep.Quiz }.takeIf { it > 0 && Curriculum.isPracticeSet(lesson.id) }?.let { n -> n - s.missed.size to n },
         )
         if (picking) LevelPicker("Free play: ${lesson.title}", progress.course(course.id).level, { picking = false }) { picking = false; onFreePlay(it) }
         return
@@ -680,7 +681,12 @@ private fun BoardStep(vm: LessonViewModel, st: StepState, last: Boolean, instruc
 }
 
 @Composable
-private fun LessonComplete(title: String, nextTitle: String?, onClose: () -> Unit, onNext: () -> Unit, onFreePlay: () -> Unit, onRestart: () -> Unit, freePlayLabel: String = "Free play this lesson") {
+private fun LessonComplete(
+    title: String, nextTitle: String?, onClose: () -> Unit, onNext: () -> Unit, onFreePlay: () -> Unit, onRestart: () -> Unit,
+    freePlayLabel: String = "Free play this lesson",
+    /** For practice sets: questions right on the first try, out of how many. */
+    score: Pair<Int, Int>? = null,
+) {
     val p = LocalPalette.current
     Column(
         Modifier.fillMaxSize().background(p.bg).verticalScroll(rememberScrollState()).padding(24.dp),
@@ -693,7 +699,13 @@ private fun LessonComplete(title: String, nextTitle: String?, onClose: () -> Uni
         }
         Eyebrow("Lesson complete")
         Text(title, style = MaterialTheme.typography.headlineMedium)
-        Text("Practise what you learned with free play, or keep going.", style = MaterialTheme.typography.bodyLarge, color = p.muted)
+        if (score != null) {
+            Text("${score.first} of ${score.second}", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = if (score.first == score.second) p.good else p.accent)
+            Text(
+                if (score.first == score.second) "Every question right on the first try." else "questions right on the first try",
+                style = MaterialTheme.typography.bodyLarge, color = p.muted,
+            )
+        } else Text("Practise what you learned with free play, or keep going.", style = MaterialTheme.typography.bodyLarge, color = p.muted)
         Spacer(Modifier.height(8.dp))
         Button(onClick = onFreePlay, Modifier.fillMaxWidth()) { Text(freePlayLabel) }
         if (nextTitle != null) OutlinedButton(onClick = onNext, Modifier.fillMaxWidth()) { Text("Next lesson: $nextTitle") }

@@ -582,7 +582,7 @@ private val everydayGood = LessonDef(
 val everydayCourse = Course(
     "everyday", "Everyday Arguments", "Fallacies · hidden premises", "Spot good and bad reasoning in real writing and talk.",
     QUIZ_ONLY, listOf(everydayFind, everydayFormal, everydayInformal, everydayGood), track = Track.EXTRA, section = Curriculum.SECTION_LIFE,
-    drills = { rng -> quizSet(FALLACY_POOL, 5, rng, listOf(standardForm)) },
+    drills = { rng -> (quizSet(FALLACY_POOL, 3, rng) + FALLACY_CASES.shuffled(rng).take(3).map { fallacyQuiz(it, rng) }).shuffled(rng) + standardForm },
 )
 
 /** The courses after the new kinds of logic, in Learn-tab order. */

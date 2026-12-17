@@ -72,7 +72,7 @@ enum class GameId(val route: String) {
 }
 
 @Composable
-fun GamesScreen(vm: GamesViewModel, onOpen: (GameId) -> Unit) {
+fun GamesScreen(vm: GamesViewModel, onPracticeSet: (String) -> Unit = {}, onOpen: (GameId) -> Unit) {
     val p = LocalPalette.current
     val stats by vm.stats.collectAsStateWithLifecycle(GameStats())
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -87,6 +87,10 @@ fun GamesScreen(vm: GamesViewModel, onOpen: (GameId) -> Unit) {
                     "One-Line Challenge", "One premise, one complex conclusion. Expect nested assumptions and more than one contradiction.",
                     "Five difficulties", "1→∴",
                 ) { onOpen(GameId.ONE_LINE) }
+                GameCard(
+                    "Spot the Fallacy", "Ten quick real-life questions: name the fallacy, translate the sentence, read the evidence. Scored on first tries.",
+                    "A new round every time", "?!",
+                ) { onPracticeSet(com.therefore.logic.content.REAL_LIFE_MIX_ID) }
                 GameCard(
                     "Truth-tellers & Liars", "Some islanders always tell the truth, the rest always lie. Work out who's who from what they say.",
                     "${stats.islandSolved} solved · streak ${stats.islandStreak} · best ${stats.islandBestStreak}", "T|L",

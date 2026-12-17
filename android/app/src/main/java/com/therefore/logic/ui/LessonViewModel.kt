@@ -67,7 +67,14 @@ data class StepState(
     val complete: Boolean = false,
 )
 
-data class LessonState(val lessonId: String, val stepIndex: Int = 0, val step: StepState = StepState(), val finished: Boolean = false)
+data class LessonState(
+    val lessonId: String,
+    val stepIndex: Int = 0,
+    val step: StepState = StepState(),
+    val finished: Boolean = false,
+    /** Questions answered wrong at least once (by step number), for the first-try score. */
+    val missed: Set<Int> = emptySet(),
+)
 
 /** Walks through a lesson's steps: reading, quizzes, truth-table explorers and coached proofs. */
 class LessonViewModel(app: Application) : AndroidViewModel(app), BoardActions {
@@ -426,7 +433,7 @@ class LessonViewModel(app: Application) : AndroidViewModel(app), BoardActions {
         if (s.step.complete) return
         val right = option == quiz.answer
         if (right) c.haptics.accept() else c.haptics.reject()
-        _state.value = s.copy(step = s.step.copy(picked = option, complete = right))
+        _state.value = s.copy(step = s.step.copy(picked = option, complete = right), missed = if (right) s.missed else s.missed + s.stepIndex)
     }
 
     fun retryQuiz() {
@@ -456,7 +463,7 @@ class LessonViewModel(app: Application) : AndroidViewModel(app), BoardActions {
 
     fun restart() {
         val s = _state.value ?: return
-        _state.value = s.copy(stepIndex = 0, step = initial(lesson.steps[0]), finished = false)
+        _state.value = s.copy(stepIndex = 0, step = initial(lesson.steps[0]), finished = false, missed = emptySet())
     }
 
     // ----- The proof board inside guided and practice steps -----
